@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Overview | Stationeers Prefab Kit</title>
+	<meta name="description" content="Source-only MSBuild package for Stationeers BepInEx and StationeersLaunchPad mods: prefab cloning, registration, recipes, localisation, AssetBundles, materials, and off-screen 3D thumbnails.">
+	<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+
+	<header class="site-header">
+		<div class="header-inner">
+			<a class="site-brand" href="./index.html">Stationeers Prefab Kit</a>
+			<nav class="primary-nav" aria-label="Primary">
+				<ul>
+					<li><a href="./index.html" aria-current="page">Overview</a></li>
+					<li><a href="./prefabs.html">Prefabs, Localisation &amp; Recipes</a></li>
+					<li><a href="./assets-rendering.html">Bundles, Materials &amp; Thumbnails</a></li>
+				</ul>
+			</nav>
+		</div>
+	</header>
+
+	<main id="main-content" class="page-layout">
+		<aside class="page-toc" aria-label="On this page">
+			<p class="page-toc-title">On this page</p>
+			<ul>
+				<li><a href="#classes">Classes</a></li>
+				<li><a href="#installation">Installation</a></li>
+				<li><a href="#quick-start">Quick start</a></li>
+				<li><a href="#invariants">Stationeers invariants</a></li>
+			</ul>
+		</aside>
+
+		<div class="page-content">
+			<section class="page-intro">
+				<h1>Stationeers Prefab Kit</h1>
+				<p class="lead">
+					MSBuild source package for Stationeers BepInEx and StationeersLaunchPad mods: prefab cloning,
+					craftable registration, localisation, fabricator recipes, embedded AssetBundles, shader rebinding,
+					texture remapping, and off-screen 3D thumbnail rendering with headless server guards. Imported as
+					a <code>.props</code> file so the C# sources compile straight into your mod DLL, with no extra Workshop
+					dependency and no BepInEx assembly version clashes.
+				</p>
+			</section>
+
+			<section aria-labelledby="classes">
+				<h2 id="classes">Classes</h2>
+				<div tabindex="0" role="region" aria-labelledby="class-map-caption" class="table-wrapper">
+					<table>
+						<caption id="class-map-caption">Classes in Stationeers.PrefabKit</caption>
+						<thead>
+							<tr>
+								<th scope="col">Class</th>
+								<th scope="col">Purpose</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Class"><code><a href="./prefabs.html#prefab-clone-helper">PrefabCloneHelper</a></code></td>
+								<td data-label="Purpose">One-call cloning, PCB accent recolouring, thumbnail rendering, and registration for <code>DynamicThing</code> prefabs.</td>
+							</tr>
+							<tr>
+								<td data-label="Class"><code><a href="./prefabs.html#prefab-registry-helper">PrefabRegistryHelper</a></code></td>
+								<td data-label="Purpose">Headless detection, kit cloning, craftable prefab &amp; <code>InputPrefabs</code> registration, mesh stripping, build-state clearing, renderer setup, and collider bounds fitting.</td>
+							</tr>
+							<tr>
+								<td data-label="Class"><code><a href="./prefabs.html#prefab-localization">PrefabLocalization</a></code></td>
+								<td data-label="Purpose">Registers thing display names, descriptions, and slot labels in both active and fallback localisation tables.</td>
+							</tr>
+							<tr>
+								<td data-label="Class"><code><a href="./prefabs.html#prefab-recipe-helper">PrefabRecipeHelper</a></code></td>
+								<td data-label="Purpose">Duplicate-guarded recipe injection into fabricator <code>DynamicThingRecipeComparable</code> tables.</td>
+							</tr>
+							<tr>
+								<td data-label="Class"><code><a href="./assets-rendering.html#embedded-bundle-loader">EmbeddedBundleLoader</a></code></td>
+								<td data-label="Purpose">Reads embedded assembly resources, loads Unity AssetBundles from memory (reusing already-loaded bundles), and resolves assets by candidate name.</td>
+							</tr>
+							<tr>
+								<td data-label="Class"><code><a href="./assets-rendering.html#prefab-material-helper">PrefabMaterialHelper</a></code></td>
+								<td data-label="Purpose">Resolves vanilla surface shaders, rebinds bundle shaders, and performs CPU pixel or RGB colour-band remapping.</td>
+							</tr>
+							<tr>
+								<td data-label="Class"><code><a href="./assets-rendering.html#prefab-texture-helper">PrefabTextureHelper</a></code></td>
+								<td data-label="Purpose">GPU-to-CPU readable texture copies, downscaling, PCB HSV accent recolouring, cover UV tiling, luminance, paint swatch lookup, and emission helpers.</td>
+							</tr>
+							<tr>
+								<td data-label="Class"><code><a href="./assets-rendering.html#prefab-thumbnail-renderer">PrefabThumbnailRenderer</a></code></td>
+								<td data-label="Purpose">Renders alpha-cropped 3D sprites on an isolated layer-30 camera with automatic scene-light masking and optional material overrides.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section aria-labelledby="installation">
+				<h2 id="installation">Installation</h2>
+				<p>
+					Clone <code>stationeers-prefabkit</code> beside your mod repository (for example
+					<code>../stationeers-prefabkit</code>), then import <code>StationeersPrefabKit.props</code> in
+					your <code>.csproj</code> with a <code>BeforeBuild</code> check:
+				</p>
+<pre><code class="language-xml">&lt;PropertyGroup&gt;
+	&lt;StationeersPrefabKitDir Condition="'$(StationeersPrefabKitDir)' == ''"&gt;../stationeers-prefabkit&lt;/StationeersPrefabKitDir&gt;
+&lt;/PropertyGroup&gt;
+
+&lt;Import Project="$(StationeersPrefabKitDir)/StationeersPrefabKit.props"
+        Condition="Exists('$(StationeersPrefabKitDir)/StationeersPrefabKit.props')" /&gt;
+
+&lt;Target Name="CheckStationeersPrefabKit" BeforeTargets="BeforeBuild"&gt;
+	&lt;Error Condition="!Exists('$(StationeersPrefabKitDir)/StationeersPrefabKit.props')"
+	       Text="Could not find StationeersPrefabKit at '$(StationeersPrefabKitDir)'. Clone stationeers-prefabkit beside this repo or pass -p:StationeersPrefabKitDir=/path/to/stationeers-prefabkit." /&gt;
+&lt;/Target&gt;</code></pre>
+
+				<div class="callout callout-info">
+					<span class="callout-title">Publicised Assembly-CSharp requirement</span>
+					<p>
+						<code>PrefabRegistryHelper</code> accesses internal Stationeers fields such as
+						<code>DynamicThing._originalPrefab</code>, <code>InputPrefabs._transformLookup</code>, and
+						<code>ThingRenderer._vectorProperties</code> / <code>_floatProperties</code>. Publicise
+						<code>Assembly-CSharp.dll</code> in your mod project (for example via <code>Krafs.Publicizer</code>).
+					</p>
+				</div>
+			</section>
+
+			<section aria-labelledby="quick-start">
+				<h2 id="quick-start">Quick start</h2>
+				<p>
+					Clone a vanilla circuitboard, shift its PCB accent colour, render an off-screen 3D thumbnail,
+					register localisation, inject an Electronics Printer recipe, and release tracked assets on
+					<code>Prefab.Clear</code>:
+				</p>
+<pre><code class="language-csharp">using Assets.Scripts.Objects;
+using Assets.Scripts.Objects.Electrical;
+using Assets.Scripts.Objects.Motherboards;
+using HarmonyLib;
+using Reagents;
+using Stationeers.PrefabKit;
+using UnityEngine;
+
+public static class MyCircuitboardBootstrap {
+	public const string PrefabName = "MyMod_CircuitboardStatus";
+	public static readonly int PrefabHash = Animator.StringToHash(PrefabName);
+
+	public static void Register() {
+		Circuitboard board = PrefabCloneHelper.CloneAndRegister&lt;Circuitboard&gt;(
+			sourceName: "CircuitboardGasDisplay",
+			prefabName: PrefabName,
+			prefabHash: PrefabHash,
+			displayName: "Status Display Circuitboard",
+			targetAccentHue: 0.06f,
+			thumbnailName: $"{PrefabName}_Thumb",
+			out Sprite _,
+			tier: MachineTier.TierOne
+		);
+		if (board == null) return;
+
+		PrefabLocalization.RegisterThing(PrefabHash, "Status Display Circuitboard", "Displays custom telemetry.");
+		PrefabRecipeHelper.TryInjectRecipe(
+			ElectronicsPrinter.RecipeComparable,
+			PrefabName,
+			new Recipe { Iron = 2, Gold = 1, Time = 5f },
+			MachineTier.TierOne,
+			refreshList: true
+		);
+	}
+
+	[HarmonyPatch(typeof(Prefab), nameof(Prefab.Clear))]
+	[HarmonyPostfix]
+	private static void OnPrefabClear() =&gt; PrefabCloneHelper.Reset();
+}</code></pre>
+			</section>
+
+			<section aria-labelledby="invariants">
+				<h2 id="invariants">Stationeers invariants</h2>
+
+				<div class="callout callout-warn">
+					<span class="callout-title">Reset tracked assets in <code>Prefab.Clear</code></span>
+					<p>
+						Call <code>PrefabCloneHelper.Reset()</code> (or both <code>PrefabThumbnailRenderer.Reset()</code>
+						and <code>PrefabTextureHelper.Reset()</code>) in a <code>Prefab.Clear</code> postfix. Without
+						this, runtime materials, textures, and thumbnail sprites leak across reloads and stale prefab
+						references remain in <code>PrefabThumbnailRenderer</code>.
+					</p>
+				</div>
+
+				<ul>
+					<li><code>PrefabRegistryHelper.IsHeadless</code> evaluates <code>GameManager.IsBatchMode || Application.isBatchMode</code>. Visual helpers (<code>PrefabThumbnailRenderer</code>, <code>PrefabMaterialHelper.RebindBundleShaders</code>, <code>PrefabMaterialHelper.RemapPixels</code>, <code>PrefabTextureHelper.ApplyPcbAccentRecolour</code>, and <code>PrefabRegistryHelper.SyncInputPrefabsThumbnail</code>) short-circuit on dedicated servers, while prefab registration and recipe injection still run so clients and servers agree on hashes and recipes.</li>
+					<li>Textures created by <code>ApplyPcbAccentRecolour</code> and sprites/textures created with <code>trackForReset: true</code> (including <code>AssignRenderedThumbnail</code> and <code>CloneAndRegister</code>) are destroyed by <code>Reset()</code>. Textures returned by <code>CopyToReadable</code>, <code>BlitToReadable</code>, <code>ResizeIfLarger</code>, <code>RemapPixels</code>, and <code>RemapColorBand</code> are caller-owned and must be destroyed by the caller.</li>
+					<li>Stationeers' fabricator list method is spelt <code>GenerateRecipieList()</code> (vanilla typo). Passing <code>refreshList: true</code> to <code>PrefabRecipeHelper.TryInjectRecipe</code> calls it after a successful insert.</li>
+					<li>When replacing meshes on a cloned prefab, call <code>PrefabRegistryHelper.EnsureRendererPropertyDictionaries(thing)</code> so vanilla shader property updates do not hit null <code>_vectorProperties</code> or <code>_floatProperties</code> dictionaries.</li>
+				</ul>
+			</section>
+		</div>
+	</main>
+
+	<footer class="site-footer">
+		<div class="footer-inner">
+			<p>Stationeers Prefab Kit &middot; Namespace <code>Stationeers.PrefabKit</code> &middot; MIT Licence</p>
+		</div>
+	</footer>
+	<script defer src="./search-index.js"></script>
+	<script defer src="./search.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-core.min.js" data-manual></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-clike.min.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-csharp.min.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-markup.min.js"></script>
+	<script>
+		document.addEventListener("DOMContentLoaded", function () {
+			if (!window.Prism) {
+				return;
+			}
+			document.querySelectorAll("td:first-child > code").forEach(function (el) {
+				if (!el.querySelector("a") && !el.className) {
+					el.className = "language-csharp";
+				}
+			});
+			Prism.highlightAll();
+		});
+	</script>
+</body>
+</html>

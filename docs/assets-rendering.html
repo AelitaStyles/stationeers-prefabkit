@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Bundles, Materials &amp; Thumbnails | Stationeers Prefab Kit</title>
+	<meta name="description" content="API reference for EmbeddedBundleLoader, PrefabMaterialHelper, PrefabTextureHelper, and PrefabThumbnailRenderer in Stationeers Prefab Kit.">
+	<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+
+	<header class="site-header">
+		<div class="header-inner">
+			<a class="site-brand" href="./index.html">Stationeers Prefab Kit</a>
+			<nav class="primary-nav" aria-label="Primary">
+				<ul>
+					<li><a href="./index.html">Overview</a></li>
+					<li><a href="./prefabs.html">Prefabs, Localisation &amp; Recipes</a></li>
+					<li><a href="./assets-rendering.html" aria-current="page">Bundles, Materials &amp; Thumbnails</a></li>
+				</ul>
+			</nav>
+		</div>
+	</header>
+
+	<main id="main-content" class="page-layout">
+		<aside class="page-toc" aria-label="On this page">
+			<p class="page-toc-title">On this page</p>
+			<ul>
+				<li><a href="#embedded-bundle-loader"><code>EmbeddedBundleLoader</code></a></li>
+				<li><a href="#prefab-material-helper"><code>PrefabMaterialHelper</code></a></li>
+				<li><a href="#prefab-texture-helper"><code>PrefabTextureHelper</code></a></li>
+				<li><a href="#prefab-thumbnail-renderer"><code>PrefabThumbnailRenderer</code></a></li>
+			</ul>
+		</aside>
+
+		<div class="page-content">
+			<section class="page-intro">
+				<h1>Bundles, Materials &amp; Thumbnails</h1>
+				<p class="lead">
+					Load embedded Unity AssetBundles, rebind custom materials onto Stationeers' surface shaders, remap
+					textures on CPU or GPU, manage emission and cover UV tiling, and render alpha-cropped 3D inventory
+					and painted-swatch thumbnails.
+				</p>
+			</section>
+
+			<section aria-labelledby="embedded-bundle-loader">
+				<h2 id="embedded-bundle-loader"><code>EmbeddedBundleLoader</code></h2>
+				<p class="decl">public static class EmbeddedBundleLoader &middot; Stationeers.PrefabKit</p>
+				<p>
+					Loads Unity <code>AssetBundle</code>s embedded inside your mod DLL as manifest resources, avoiding
+					loose <code>Assets/</code> directories and keeping single-DLL deployment atomic.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="bundle-loader-caption" class="table-wrapper">
+					<table>
+						<caption id="bundle-loader-caption">EmbeddedBundleLoader methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>ReadEmbeddedResource(Assembly assembly, string resourceName)</code></td>
+								<td data-label="Returns"><code>byte[]</code></td>
+								<td data-label="Behaviour">
+									Reads the full manifest resource stream from <code>assembly</code> into a byte array,
+									or returns <code>null</code> if the assembly/name is empty or the resource does not exist.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>LoadEmbedded(Assembly assembly, string bundleName, string resourceName)</code></td>
+								<td data-label="Returns"><code>AssetBundle</code></td>
+								<td data-label="Behaviour">
+									Checks <code>AssetBundle.GetAllLoadedAssetBundles()</code> for an existing bundle
+									matching <code>bundleName</code> (case-insensitive) to avoid Unity's duplicate-bundle
+									error on reload. Otherwise reads <code>resourceName</code> and calls
+									<code>AssetBundle.LoadFromMemory</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>FindAssetByNames&lt;T&gt;(AssetBundle bundle, params string[] candidates) where T : UnityEngine.Object</code></td>
+								<td data-label="Returns"><code>T</code></td>
+								<td data-label="Behaviour">
+									Tries direct <code>bundle.LoadAsset&lt;T&gt;(candidate)</code> for each name first,
+									then scans <code>bundle.GetAllAssetNames()</code> by case-insensitive filename without
+									extension. Returns <code>null</code> if no match is found.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>FindAssetByNames(AssetBundle bundle, params string[] candidates)</code></td>
+								<td data-label="Returns"><code>GameObject</code></td>
+								<td data-label="Behaviour">
+									Overload delegating to <code>FindAssetByNames&lt;GameObject&gt;</code>.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<h3>Example: embedding and loading a model bundle</h3>
+<pre><code class="language-csharp">&lt;!-- In your mod's .csproj --&gt;
+&lt;ItemGroup Condition="Exists('Assets/mymod.assets')"&gt;
+	&lt;EmbeddedResource Include="Assets/mymod.assets" LogicalName="MyMod.Assets.mymod.assets" /&gt;
+&lt;/ItemGroup&gt;</code></pre>
+<pre><code class="language-csharp">AssetBundle bundle = EmbeddedBundleLoader.LoadEmbedded(
+	typeof(MyModPlugin).Assembly,
+	bundleName: "mymod.assets",
+	resourceName: "MyMod.Assets.mymod.assets"
+);
+
+GameObject modelPrefab = EmbeddedBundleLoader.FindAssetByNames(
+	bundle,
+	"MyCustomModel",
+	"Assets/Prefabs/MyCustomModel.prefab"
+);</code></pre>
+			</section>
+
+			<section aria-labelledby="prefab-material-helper">
+				<h2 id="prefab-material-helper"><code>PrefabMaterialHelper</code></h2>
+				<p class="decl">public static class PrefabMaterialHelper &middot; Stationeers.PrefabKit</p>
+				<p>
+					Resolves Stationeers' native surface shader from vanilla prefabs, rebinds materials imported from
+					external Unity AssetBundles, and provides CPU pixel and RGB colour-band remapping.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="material-helper-caption" class="table-wrapper">
+					<table>
+						<caption id="material-helper-caption">PrefabMaterialHelper methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>ResolveStationeersShader(Thing vanillaTemplate = null)</code></td>
+								<td data-label="Returns"><code>Shader</code></td>
+								<td data-label="Behaviour">
+									Finds a valid (non-null, non-<code>Hidden/InternalErrorShader</code>) shader in order:
+									(1) <code>vanillaTemplate.PaintableMaterial?.shader</code>,
+									(2) first valid shader on <code>vanillaTemplate</code>'s child
+									<code>MeshRenderer</code> materials,
+									(3) vanilla <code>ItemSprayCanWhite</code>'s <code>PaintMaterial?.shader</code>,
+									(4) <code>Shader.Find("Standard")</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>RebindBundleShaders(GameObject root, Shader targetShader = null, float? metallic = null, float? glossiness = null)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Deduplicates all <code>MeshRenderer.sharedMaterials</code> beneath <code>root</code>.
+									For each material whose shader is <code>null</code>, <code>"Standard"</code>, or
+									<code>"Hidden/InternalErrorShader"</code>, swaps it to
+									<code>targetShader ?? Shader.Find("Standard")</code> while preserving
+									<code>mainTexture</code>, and writes <code>_Metallic</code> and
+									<code>_Glossiness</code> if supplied and present on the shader. No-op on headless
+									servers.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>RemapPixels(Texture source, Func&lt;Color32, Color32&gt; remap, bool mipChain = false)</code></td>
+								<td data-label="Returns"><code>Texture2D</code></td>
+								<td data-label="Behaviour">
+									Reads <code>source</code> directly if readable, or via a temporary
+									<code>PrefabTextureHelper.CopyToReadable</code> blit if GPU-only, applies
+									<code>remap</code> to every pixel, and returns a new non-readable RGBA32
+									<code>Texture2D</code> (preserving <code>filterMode</code> and <code>wrapMode</code>).
+									Returns <code>null</code> on headless servers. Caller owns the returned texture and
+									must destroy it when finished.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>IsWithinColorBand(Color32 pixel, Color32 targetRgb, int channelTolerance)</code></td>
+								<td data-label="Returns"><code>bool</code></td>
+								<td data-label="Behaviour">
+									Returns <code>true</code> when <code>|pixel.r - targetRgb.r|</code>,
+									<code>|pixel.g - targetRgb.g|</code>, and <code>|pixel.b - targetRgb.b|</code> are all
+									<code>&lt;= max(0, channelTolerance)</code>. Alpha is ignored.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>RemapColorBand(Texture source, Color32 targetRgb, int channelTolerance, Color32 replacementRgb, bool mipChain = false)</code></td>
+								<td data-label="Returns"><code>Texture2D</code></td>
+								<td data-label="Behaviour">
+									Wrapper over <code>RemapPixels</code> replacing every pixel matching
+									<code>IsWithinColorBand(p, targetRgb, channelTolerance)</code> with
+									<code>replacementRgb</code> and leaving other pixels unchanged. Caller owns the
+									returned texture.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<div class="callout callout-info">
+					<span class="callout-title">Custom renderers on cloned prefabs</span>
+					<p>
+						After rebuilding <code>Thing.Renderers</code> with custom bundle meshes, call
+						<a href="./prefabs.html#prefab-registry-helper"><code>PrefabRegistryHelper.EnsureRendererPropertyDictionaries(thing)</code></a>
+						so Stationeers' shader property updates do not hit null <code>_vectorProperties</code> or
+						<code>_floatProperties</code> dictionaries.
+					</p>
+				</div>
+
+				<h3>Example: rebinding shaders and generating a painted texture variant</h3>
+<pre><code class="language-csharp">Shader stationeersShader = PrefabMaterialHelper.ResolveStationeersShader(vanillaTemplate);
+PrefabMaterialHelper.RebindBundleShaders(
+	modelInstance,
+	targetShader: stationeersShader,
+	metallic: 0.25f,
+	glossiness: 0.45f
+);
+
+// Replace orange paintable pixels (±40 per channel) with a blue swatch
+Color32 paintableOrange = new(255, 102, 43, 255);
+Color32 blueSwatch = new(45, 125, 220, 255);
+Texture2D paintedAlbedo = PrefabMaterialHelper.RemapColorBand(
+	baseAlbedoTexture,
+	targetRgb: paintableOrange,
+	channelTolerance: 40,
+	replacementRgb: blueSwatch,
+	mipChain: true
+);
+// Destroy paintedAlbedo during Prefab.Clear cleanup.</code></pre>
+			</section>
+
+			<section aria-labelledby="prefab-texture-helper">
+				<h2 id="prefab-texture-helper"><code>PrefabTextureHelper</code></h2>
+				<p class="decl">public static class PrefabTextureHelper &middot; Stationeers.PrefabKit</p>
+				<p>
+					GPU-to-CPU texture readback, aspect-preserving downscaling, HSV PCB solder-mask recolouring,
+					centre-cropped cover UV tiling, perceived luminance, paint-swatch index lookup, and Standard-shader
+					emission control.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="texture-helper-caption" class="table-wrapper">
+					<table>
+						<caption id="texture-helper-caption">PrefabTextureHelper fields and methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Member</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Member"><code>static readonly int EmissionColorId</code></td>
+								<td data-label="Returns"><code>int</code></td>
+								<td data-label="Behaviour">Cached <code>Shader.PropertyToID("_EmissionColor")</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>static readonly int EmissionMapId</code></td>
+								<td data-label="Returns"><code>int</code></td>
+								<td data-label="Behaviour">Cached <code>Shader.PropertyToID("_EmissionMap")</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>CopyToReadable(Texture source)</code></td>
+								<td data-label="Returns"><code>Texture2D</code></td>
+								<td data-label="Behaviour">
+									Copies any GPU texture (including non-readable ones) at native resolution into a new
+									readable RGBA32 <code>Texture2D</code> via <code>BlitToReadable</code>. Caller owns
+									the returned texture.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>BlitToReadable(Texture source, int width, int height, bool mipChain = false, bool makeNoLongerReadable = false, RenderTextureReadWrite readWrite = RenderTextureReadWrite.sRGB)</code></td>
+								<td data-label="Returns"><code>Texture2D</code></td>
+								<td data-label="Behaviour">
+									Blits <code>source</code> into a temporary ARGB32 <code>RenderTexture</code> of
+									<code>width &times; height</code>, reads it back into a new RGBA32
+									<code>Texture2D</code>, restores <code>RenderTexture.active</code>, and releases the
+									temporary RT. Caller owns the returned texture.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>ResizeIfLarger(Texture2D source, int maxDimension, bool destroySource = false, bool mipChain = false)</code></td>
+								<td data-label="Returns"><code>Texture2D</code></td>
+								<td data-label="Behaviour">
+									If <code>max(width, height) &gt; maxDimension</code>, downscales proportionally via
+									<code>BlitToReadable</code> and calls <code>Object.Destroy(source)</code> when
+									<code>destroySource</code> is <code>true</code>. Returns <code>source</code> unchanged
+									if it already fits.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>ApplyPcbAccentRecolour(GameObject root, float targetHue)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Clones <code>_MainTex</code> materials on all child <code>MeshRenderer</code>s under
+									<code>root</code> and shifts green/cyan/blue solder-mask pixels
+									(<code>h &isin; (0.20, 0.72)</code>, <code>s &gt; 0.22</code>, <code>v &gt; 0.08</code>)
+									to <code>targetHue</code> while leaving gold contacts and dark ICs untouched. Created
+									materials and textures are tracked internally and destroyed by <code>Reset()</code>.
+									No-op on headless servers.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>ApplyCoverTiling(Material material, Texture texture, float targetAspect)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Sets <code>material.mainTextureScale</code> and <code>mainTextureOffset</code> so
+									<code>texture</code> fills a surface of aspect ratio <code>targetAspect</code>
+									(width / height) centre-cropped without stretching. Resets to <code>(1, 1)</code> /
+									<code>(0, 0)</code> if inputs are null or non-positive.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>GetLuminance(Color color)</code></td>
+								<td data-label="Returns"><code>float</code></td>
+								<td data-label="Behaviour">
+									Returns Rec.601 perceived luminance: <code>0.299f * r + 0.587f * g + 0.114f * b</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>GetCustomColorIndex(Thing thing)</code></td>
+								<td data-label="Returns"><code>int</code></td>
+								<td data-label="Behaviour">
+									Returns <code>thing.CustomColor.Index</code> when <code>CustomColor</code> is set, or
+									<code>-1</code> if unpainted or null.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>SetEmission(Material material, Color color, Texture emissionMap = null, bool emissiveIsBlack = true)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Enables the <code>_EMISSION</code> keyword, sets <code>globalIlluminationFlags</code>
+									(<code>EmissiveIsBlack</code> when <code>emissiveIsBlack</code> is <code>true</code>,
+									otherwise <code>None</code>), and assigns <code>_EmissionMap</code> and
+									<code>_EmissionColor</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>ClearEmission(Material material)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Sets <code>_EmissionColor</code> to <code>Color.black</code>, clears
+									<code>_EmissionMap</code> to <code>null</code>, and disables the
+									<code>_EMISSION</code> keyword.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>Reset()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Destroys all materials and textures tracked by <code>ApplyPcbAccentRecolour</code>.
+									Call in a <code>Prefab.Clear</code> postfix (or via <code>PrefabCloneHelper.Reset()</code>).
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<h3>Example: downscaling, cover-tiling, and toggling emission</h3>
+<pre><code class="language-csharp">Texture2D fitted = PrefabTextureHelper.ResizeIfLarger(rawTex, maxDimension: 1024, destroySource: true);
+
+signMaterial.mainTexture = fitted;
+PrefabTextureHelper.ApplyCoverTiling(signMaterial, fitted, targetAspect: 2.0f);
+
+if (isPowered) {
+	PrefabTextureHelper.SetEmission(signMaterial, Color.white * 0.65f, emissionMap: fitted);
+} else {
+	PrefabTextureHelper.ClearEmission(signMaterial);
+}</code></pre>
+			</section>
+
+			<section aria-labelledby="prefab-thumbnail-renderer">
+				<h2 id="prefab-thumbnail-renderer"><code>PrefabThumbnailRenderer</code></h2>
+				<p class="decl">public static class PrefabThumbnailRenderer &middot; Stationeers.PrefabKit</p>
+				<p>
+					Renders transparent, alpha-cropped 3D sprites for inventory slots, fabricators, and Stationpedia
+					without modifying the live scene. Each render builds a temporary mesh-only stage on Unity
+					<strong>layer 30</strong> at <code>(-5200, -5200, -5200)</code>, masks existing scene lights away
+					from layer 30, renders with an isolated directional key light and flat ambient lighting, restores
+					all <code>Light.cullingMask</code> and <code>RenderSettings</code> values in a <code>finally</code>
+					block, and crops around non-transparent pixels (<code>alpha &gt; 12</code>).
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="thumbnail-renderer-caption" class="table-wrapper">
+					<table>
+						<caption id="thumbnail-renderer-caption">PrefabThumbnailRenderer methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>RenderSprite(Thing target, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.05f, int renderSize = 256, string spriteName = null, bool trackForReset = false, bool softShadows = false, Color? ambientLight = null, Func&lt;Material, Material&gt; materialOverride = null)</code></td>
+								<td data-label="Returns"><code>Sprite</code></td>
+								<td data-label="Behaviour">
+									Renders only <code>target</code>'s enabled <code>MeshRenderer</code>s into an
+									alpha-cropped square mipmapped <code>Sprite</code> (100 PPU, centre pivot). Defaults:
+									<code>viewDir = (-0.48, 0.36, 0.80)</code>, <code>ambientLight = (0.20, 0.21, 0.24)</code>.
+									Pass <code>materialOverride</code> to substitute materials during the render (e.g. for
+									spray-painted swatches) without mutating the prefab. Set <code>trackForReset: true</code>
+									to have <code>Reset()</code> destroy the sprite and texture on <code>Prefab.Clear</code>.
+									Returns <code>null</code> on headless servers or if rendering fails.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>AssignRenderedThumbnail(Thing prefab, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.04f, int renderSize = 512, bool softShadows = true, Color? ambientLight = null)</code></td>
+								<td data-label="Returns"><code>Sprite</code></td>
+								<td data-label="Behaviour">
+									Renders a tracked sprite named <code>$"{prefab.PrefabName}_Thumb"</code> (default
+									512&times;512, <code>softShadows: true</code>,
+									<code>ambientLight: (0.14, 0.14, 0.16)</code>), assigns it to
+									<code>prefab.Thumbnail</code> and <code>prefab.Thumbnails</code>, tracks
+									<code>prefab</code> for <code>SyncAllInputPrefabsThumbnails()</code>, and immediately
+									calls <code>PrefabRegistryHelper.SyncInputPrefabsThumbnail(prefab)</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>SyncAllInputPrefabsThumbnails()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Re-applies rendered sprites for every prefab registered via
+									<code>AssignRenderedThumbnail</code> once <code>InputPrefabs.PrefabReferences</code>
+									has been populated.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Reset()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Destroys all sprites and textures tracked with <code>trackForReset: true</code> (and
+									via <code>AssignRenderedThumbnail</code>) and clears the tracked prefab list. Call in
+									a <code>Prefab.Clear</code> postfix.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<div class="callout callout-warn">
+					<span class="callout-title">Memory ownership: <code>trackForReset</code> and <code>Reset()</code></span>
+					<p>
+						<code>RenderSprite</code> defaults to <code>trackForReset: false</code> for callers managing
+						their own caches. For standard prefab icons, pass <code>trackForReset: true</code> (or use
+						<code>AssignRenderedThumbnail</code>) and call <code>PrefabThumbnailRenderer.Reset()</code> in
+						your <code>Prefab.Clear</code> postfix.
+					</p>
+				</div>
+
+				<h3>Example: base thumbnail and painted swatch icon</h3>
+<pre><code class="language-csharp">PrefabThumbnailRenderer.AssignRenderedThumbnail(
+	myToolPrefab,
+	viewDir: new Vector3(-0.55f, 0.30f, 0.78f),
+	renderSize: 512
+);
+
+Sprite paintedIcon = PrefabThumbnailRenderer.RenderSprite(
+	myToolPrefab,
+	renderSize: 256,
+	spriteName: $"{myToolPrefab.PrefabName}_Swatch_{swatchIndex}",
+	trackForReset: true,
+	materialOverride: originalMat =&gt; originalMat == bodyBaseMat ? paintedBodyMat : originalMat
+);
+
+[HarmonyPatch(typeof(Prefab), nameof(Prefab.Clear))]
+[HarmonyPostfix]
+private static void OnPrefabClear() {
+	PrefabThumbnailRenderer.Reset();
+	PrefabTextureHelper.Reset();
+}</code></pre>
+			</section>
+		</div>
+	</main>
+
+	<footer class="site-footer">
+		<div class="footer-inner">
+			<p>Stationeers Prefab Kit &middot; Namespace <code>Stationeers.PrefabKit</code> &middot; MIT Licence</p>
+		</div>
+	</footer>
+	<script defer src="./search-index.js"></script>
+	<script defer src="./search.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-core.min.js" data-manual></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-clike.min.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-csharp.min.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-markup.min.js"></script>
+	<script>
+		document.addEventListener("DOMContentLoaded", function () {
+			if (!window.Prism) {
+				return;
+			}
+			document.querySelectorAll("td:first-child > code").forEach(function (el) {
+				if (!el.querySelector("a") && !el.className) {
+					el.className = "language-csharp";
+				}
+			});
+			Prism.highlightAll();
+		});
+	</script>
+</body>
+</html>

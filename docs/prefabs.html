@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Prefabs, Localisation &amp; Recipes | Stationeers Prefab Kit</title>
+	<meta name="description" content="API reference for PrefabCloneHelper, PrefabRegistryHelper, PrefabLocalization, and PrefabRecipeHelper in Stationeers Prefab Kit.">
+	<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+
+	<header class="site-header">
+		<div class="header-inner">
+			<a class="site-brand" href="./index.html">Stationeers Prefab Kit</a>
+			<nav class="primary-nav" aria-label="Primary">
+				<ul>
+					<li><a href="./index.html">Overview</a></li>
+					<li><a href="./prefabs.html" aria-current="page">Prefabs, Localisation &amp; Recipes</a></li>
+					<li><a href="./assets-rendering.html">Bundles, Materials &amp; Thumbnails</a></li>
+				</ul>
+			</nav>
+		</div>
+	</header>
+
+	<main id="main-content" class="page-layout">
+		<aside class="page-toc" aria-label="On this page">
+			<p class="page-toc-title">On this page</p>
+			<ul>
+				<li><a href="#prefab-clone-helper"><code>PrefabCloneHelper</code></a></li>
+				<li><a href="#prefab-registry-helper"><code>PrefabRegistryHelper</code></a></li>
+				<li><a href="#prefab-localization"><code>PrefabLocalization</code></a></li>
+				<li><a href="#prefab-recipe-helper"><code>PrefabRecipeHelper</code></a></li>
+			</ul>
+		</aside>
+
+		<div class="page-content">
+			<section class="page-intro">
+				<h1>Prefabs, Localisation &amp; Recipes</h1>
+				<p class="lead">
+					Clone vanilla <code>DynamicThing</code> and <code>MultiConstructor</code> prefabs, register them
+					across Stationeers' prefab tables and fabricator UI, replace meshes, and inject localisation and
+					crafting recipes.
+				</p>
+			</section>
+
+			<section aria-labelledby="prefab-clone-helper">
+				<h2 id="prefab-clone-helper"><code>PrefabCloneHelper</code></h2>
+				<p class="decl">public static class PrefabCloneHelper &middot; Stationeers.PrefabKit</p>
+				<p>
+					Clones a vanilla <code>DynamicThing</code> under <code>Prefab.PrefabsGameObject</code>, applies
+					an optional PCB HSV accent recolour and off-screen 3D thumbnail on clients, and registers the
+					result as a craftable prefab.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="clone-helper-caption" class="table-wrapper">
+					<table>
+						<caption id="clone-helper-caption">PrefabCloneHelper methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>CloneAndRegister&lt;T&gt;(string sourceName, string prefabName, int prefabHash, string displayName, float targetAccentHue, string thumbnailName, out Sprite generatedThumbnail, Action&lt;T&gt; configure = null, MachineTier tier = MachineTier.TierOne) where T : DynamicThing</code></td>
+								<td data-label="Returns"><code>T</code></td>
+								<td data-label="Behaviour">
+									Finds <code>sourceName</code> via <code>Prefab.Find&lt;T&gt;</code>, instantiates it under
+									<code>Prefab.PrefabsGameObject</code>, sets <code>PrefabName</code>,
+									<code>PrefabHash</code>, and <code>CustomName</code>, and invokes <code>configure</code>.
+									When <code>!PrefabRegistryHelper.IsHeadless</code>, calls
+									<code>PrefabTextureHelper.ApplyPcbAccentRecolour</code> and renders a 256&times;256
+									tracked sprite (<code>padRatio: 0.06f</code>, <code>softShadows: false</code>,
+									<code>ambientLight: (0.24, 0.25, 0.28)</code>), falling back to
+									<code>source.Thumbnail</code>. Calls
+									<code>PrefabRegistryHelper.RegisterCraftableDynamicThing</code> and returns the clone,
+									or <code>null</code> if the source prefab is missing.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>EnsureInputPrefabsEntry(DynamicThing prefab, Sprite thumbnail)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Delegates to <code>PrefabRegistryHelper.EnsureInputPrefabsEntry(prefab, thumbnail)</code>
+									to insert a <code>PrefabReference</code> into the fabricator UI list if it has already
+									been constructed.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>SyncThumbnail(int prefabHash, Sprite thumbnail)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Delegates to <code>PrefabRegistryHelper.SyncInputPrefabsThumbnail(prefabHash, thumbnail)</code>
+									to copy <code>thumbnail</code> onto an existing <code>InputPrefabs</code> UI entry.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Reset()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Calls <code>PrefabThumbnailRenderer.Reset()</code> and
+									<code>PrefabTextureHelper.Reset()</code>. Invoke this in a <code>Prefab.Clear</code>
+									postfix.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<h3>Example: cloning a circuitboard</h3>
+<pre><code class="language-csharp">Circuitboard customBoard = PrefabCloneHelper.CloneAndRegister&lt;Circuitboard&gt;(
+	sourceName: "CircuitboardGasDisplay",
+	prefabName: "MyMod_CircuitboardTelemetry",
+	prefabHash: Animator.StringToHash("MyMod_CircuitboardTelemetry"),
+	displayName: "Telemetry Circuitboard",
+	targetAccentHue: 0.56f, // Blue-cyan hue in [0..1]
+	thumbnailName: "MyMod_CircuitboardTelemetry_Thumb",
+	out Sprite thumb,
+	configure: board =&gt; {
+		board.SortingClass = SortingClass.Circuitboards;
+	},
+	tier: MachineTier.TierTwo
+);</code></pre>
+			</section>
+
+			<section aria-labelledby="prefab-registry-helper">
+				<h2 id="prefab-registry-helper"><code>PrefabRegistryHelper</code></h2>
+				<p class="decl">public static class PrefabRegistryHelper &middot; Stationeers.PrefabKit</p>
+				<p>
+					Registration and geometry helpers for custom items, kits, and structures: headless detection,
+					<code>WorldManager.SourcePrefabs</code>, sorted <code>DynamicThing.DynamicThingPrefabs</code>,
+					<code>InputPrefabs</code> fabricator entries, mesh stripping, build-state cleanup, renderer setup,
+					and collider/bounds fitting.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="registry-helper-caption" class="table-wrapper">
+					<table>
+						<caption id="registry-helper-caption">PrefabRegistryHelper properties and methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Member</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Member"><code>bool IsHeadless { get; }</code></td>
+								<td data-label="Returns"><code>bool</code></td>
+								<td data-label="Behaviour">
+									Returns <code>GameManager.IsBatchMode || Application.isBatchMode</code>. Guard
+									client-only visuals, materials, thumbnails, and UI on dedicated servers.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>CloneKit(MultiConstructor source, string prefabName, string displayName)</code></td>
+								<td data-label="Returns"><code>MultiConstructor</code></td>
+								<td data-label="Behaviour">
+									Clones a vanilla <code>MultiConstructor</code> kit under
+									<code>Prefab.PrefabsGameObject</code>, assigns <code>PrefabName</code>,
+									<code>PrefabHash = Animator.StringToHash(prefabName)</code>, and
+									<code>CustomName = displayName</code>, and resets <code>Constructables</code> to a
+									fresh empty <code>List&lt;Structure&gt;</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>RegisterCraftableDynamicThing(DynamicThing prefab, MachineTier tier, Sprite thumbnail = null)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Sets <code>_originalPrefab = prefab</code> and <code>RecipeTier = tier</code>, registers
+									with <code>Prefab.RegisterExisting</code>, adds to
+									<code>WorldManager.Instance.SourcePrefabs</code>, inserts into and sorts
+									<code>DynamicThing.DynamicThingPrefabs</code> via <code>CompareTo</code>, and calls
+									<code>EnsureInputPrefabsEntry(prefab, thumbnail ?? prefab.Thumbnail)</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>RegisterSourcePrefab(Thing prefab)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Adds <code>prefab</code> to <code>WorldManager.Instance.SourcePrefabs</code> if not
+									already present (no-op if <code>WorldManager.Instance</code> is null).
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>EnsureInputPrefabsEntry(DynamicThing prefab, Sprite thumbnail = null)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									If <code>InputPrefabs.PrefabReferences</code> has already been populated, syncs the
+									existing entry's thumbnail or instantiates a new <code>PrefabReference</code> under
+									the matching <code>SortingClass</code> container, binds its recipe via
+									<code>InputPrefabs.Fabricator?.GetRecipeSafe(prefab) ?? Recipe.INVALID</code>, hides
+									it initially, and registers it by <code>PrefabHash</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>SyncInputPrefabsThumbnail(int prefabHash, Sprite thumbnail)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Updates <code>prefabRef.Thumbnail.sprite</code> for <code>prefabHash</code> if present
+									in <code>InputPrefabs.PrefabReferences</code>. No-op when <code>IsHeadless</code> is
+									<code>true</code> or <code>thumbnail</code> is <code>null</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>SyncInputPrefabsThumbnail(Thing prefab)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Forwards <code>prefab.PrefabHash</code> and <code>prefab.Thumbnail</code> to
+									<code>SyncInputPrefabsThumbnail(int, Sprite)</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>StripMeshComponents(GameObject root)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Destroys (<code>DestroyImmediate</code>) all <code>MeshRenderer</code> components and
+									their paired <code>MeshFilter</code> components beneath <code>root</code> (including
+									inactive children).
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>ClearVanillaBuildStateVisuals(Structure structure, MeshRenderer primaryVisualizer)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Sets <code>structure.structureRenderMode = StructureRenderMode.Standard</code> and
+									clears every <code>BuildState</code>'s <code>initialDrawData</code>,
+									<code>RendererInstance</code>, <code>StateMeshes</code>, and
+									<code>LinkedGameObjects</code>, assigning <code>primaryVisualizer</code> to build state
+									<code>0</code> only so vanilla build-state visuals do not overwrite custom meshes.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>RebuildThingRenderers(Thing thing, params MeshRenderer[] renderers)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Replaces <code>thing.Renderers</code> with a fresh <code>List&lt;ThingRenderer&gt;</code>
+									wrapping each non-null <code>MeshRenderer</code> so spray-painting and visibility
+									toggling track your custom meshes.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>EnsureRendererPropertyDictionaries(Thing thing)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Initialises <code>_vectorProperties</code> and <code>_floatProperties</code> on every
+									<code>ThingRenderer</code> in <code>thing.Renderers</code> if null, preventing
+									<code>NullReferenceException</code> when vanilla code updates shader properties.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>SetLayerRecursively(GameObject root, int layer)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Sets <code>gameObject.layer = layer</code> on <code>root</code> and all descendant
+									transforms.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>TransformBounds(Transform source, Transform targetSpace, Bounds localBounds)</code></td>
+								<td data-label="Returns"><code>Bounds</code></td>
+								<td data-label="Behaviour">
+									Transforms all eight corners of <code>localBounds</code> from <code>source</code>'s
+									local space into <code>targetSpace</code>'s local space and returns the enclosing
+									axis-aligned <code>Bounds</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>FitBoundsToModel(Thing target, GameObject modelRoot)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Computes the combined local bounds of all <code>MeshFilter</code>s under
+									<code>modelRoot</code> relative to <code>target.transform</code>, updates
+									<code>target</code>'s <code>BoxCollider</code> (root or first child) centre and
+									size, and sets <code>target.Bounds</code>.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<div class="callout callout-info">
+					<span class="callout-title"><code>InputPrefabs</code> registration order</span>
+					<p>
+						Depending on your Harmony hook, <code>InputPrefabs.PrefabReferences</code> may build either
+						<em>after</em> your registration or already exist when your code runs.
+						<code>RegisterCraftableDynamicThing</code> handles both orders via
+						<code>EnsureInputPrefabsEntry</code>. If you render thumbnails later, call
+						<code>PrefabRegistryHelper.SyncInputPrefabsThumbnail(prefab)</code> or
+						<code>PrefabThumbnailRenderer.SyncAllInputPrefabsThumbnails()</code> once
+						<code>InputPrefabs</code> is ready.
+					</p>
+				</div>
+
+				<h3>Example: cloning a kit and replacing a structure's meshes</h3>
+<pre><code class="language-csharp">// 1. Clone a vanilla kit
+MultiConstructor vanillaKit = Prefab.Find&lt;MultiConstructor&gt;("ItemKitSign");
+MultiConstructor myKit = PrefabRegistryHelper.CloneKit(
+	vanillaKit,
+	prefabName: "MyMod_ItemKitBanner",
+	displayName: "Kit (Banner)"
+);
+
+// 2. Replace meshes on a cloned Structure prefab
+Structure myStructure = /* cloned Structure */;
+PrefabRegistryHelper.StripMeshComponents(myStructure.gameObject);
+
+GameObject modelInstance = UnityEngine.Object.Instantiate(bundleModelPrefab, myStructure.transform, false);
+PrefabRegistryHelper.SetLayerRecursively(modelInstance, myStructure.gameObject.layer);
+
+MeshRenderer[] renderers = modelInstance.GetComponentsInChildren&lt;MeshRenderer&gt;(true);
+PrefabRegistryHelper.ClearVanillaBuildStateVisuals(myStructure, renderers.Length &gt; 0 ? renderers[0] : null);
+PrefabRegistryHelper.RebuildThingRenderers(myStructure, renderers);
+PrefabRegistryHelper.EnsureRendererPropertyDictionaries(myStructure);
+PrefabRegistryHelper.FitBoundsToModel(myStructure, modelInstance);
+
+// 3. Link structure to kit and register both
+myKit.Constructables.Add(myStructure);
+Prefab.RegisterExisting(myStructure);
+PrefabRegistryHelper.RegisterSourcePrefab(myStructure);
+PrefabRegistryHelper.RegisterCraftableDynamicThing(myKit, MachineTier.TierOne);</code></pre>
+			</section>
+
+			<section aria-labelledby="prefab-localization">
+				<h2 id="prefab-localization"><code>PrefabLocalization</code></h2>
+				<p class="decl">public static class PrefabLocalization &middot; Stationeers.PrefabKit</p>
+				<p>
+					Writes display names, descriptions, and slot labels into both the active <code>Localization</code>
+					dictionary and Stationeers' fallback table so strings stay visible across language settings.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="localization-caption" class="table-wrapper">
+					<table>
+						<caption id="localization-caption">PrefabLocalization methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>RegisterThing(int prefabHash, string displayName, string description = null)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Creates a <code>Localization.LocalizationThingDat</code> with
+									<code>PrefabName = displayName</code> and
+									<code>Description = description ?? string.Empty</code>, then writes it into both
+									<code>Localization.ThingLocalized[prefabHash]</code> and
+									<code>Localization.FallbackThingsLocalized[prefabHash]</code> (when non-null).
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>RegisterSlot(string slotKey, string displayName)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Hashes <code>slotKey</code> with <code>Animator.StringToHash(slotKey)</code> and writes
+									<code>displayName</code> into both <code>Localization.SlotsName</code> and
+									<code>Localization.FallbackSlotsName</code>. Ignores null or empty keys.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<h3>Example</h3>
+<pre><code class="language-csharp">int prefabHash = Animator.StringToHash("MyMod_ItemDualSprayer");
+
+PrefabLocalization.RegisterThing(
+	prefabHash,
+	displayName: "Spray Gun Mk.II",
+	description: "Dual-canister industrial paint sprayer with stripe support."
+);
+
+PrefabLocalization.RegisterSlot("SecondaryPaint", "Secondary Paint Can");</code></pre>
+			</section>
+
+			<section aria-labelledby="prefab-recipe-helper">
+				<h2 id="prefab-recipe-helper"><code>PrefabRecipeHelper</code></h2>
+				<p class="decl">public static class PrefabRecipeHelper &middot; Stationeers.PrefabKit</p>
+				<p>
+					Injects crafting recipes into any fabricator's <code>DynamicThingRecipeComparable</code> table
+					(such as <code>ToolManufactory.RecipeComparable</code>, <code>ElectronicsPrinter.RecipeComparable</code>,
+					or <code>HydraulicPipeBender.RecipeComparable</code>) with missing-prefab and duplicate guards.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="recipe-helper-caption" class="table-wrapper">
+					<table>
+						<caption id="recipe-helper-caption">PrefabRecipeHelper methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>TryInjectRecipe(DynamicThingRecipeComparable target, string prefabName, Recipe recipe, MachineTier tier = MachineTier.TierOne, bool refreshList = false)</code></td>
+								<td data-label="Returns"><code>bool</code></td>
+								<td data-label="Behaviour">
+									Verifies <code>target</code> is non-null, finds <code>prefabName</code> via
+									<code>Prefab.Find&lt;DynamicThing&gt;</code>, and checks
+									<code>target.AllRecipes.ContainsKey(prefab)</code> to prevent duplicates. Calls
+									<code>target.AddRecipe</code> with a new <code>WorldManager.RecipeData</code>; if added
+									and <code>refreshList</code> is <code>true</code>, calls
+									<code>target.GenerateRecipieList()</code>. Returns <code>true</code> if inserted,
+									<code>false</code> if skipped or rejected.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>InjectRecipe(DynamicThingRecipeComparable target, string prefabName, Recipe recipe, MachineTier tier = MachineTier.TierOne, bool refreshList = false)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Void wrapper around <code>TryInjectRecipe</code>.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<div class="callout callout-tip">
+					<span class="callout-title">Batching recipes and <code>GenerateRecipieList()</code></span>
+					<p>
+						Stationeers' fabricator list method is spelt <code>GenerateRecipieList()</code> (vanilla typo).
+						When injecting several recipes into the same fabricator, leave <code>refreshList: false</code>
+						on earlier calls and pass <code>refreshList: true</code> on the final one, or call
+						<code>target.GenerateRecipieList()</code> once at the end if any call returned <code>true</code>.
+					</p>
+				</div>
+
+				<h3>Example: batch-injecting recipes</h3>
+<pre><code class="language-csharp">DynamicThingRecipeComparable printer = ElectronicsPrinter.RecipeComparable;
+bool changed = false;
+
+changed |= PrefabRecipeHelper.TryInjectRecipe(
+	printer,
+	"MyMod_CircuitboardTelemetry",
+	new Recipe { Iron = 2, Gold = 1, Copper = 1, Time = 5f },
+	MachineTier.TierOne
+);
+
+changed |= PrefabRecipeHelper.TryInjectRecipe(
+	printer,
+	"MyMod_CircuitboardController",
+	new Recipe { Steel = 2, Gold = 2, Silicon = 1, Time = 8f },
+	MachineTier.TierTwo
+);
+
+if (changed) {
+	printer.GenerateRecipieList();
+}</code></pre>
+			</section>
+		</div>
+	</main>
+
+	<footer class="site-footer">
+		<div class="footer-inner">
+			<p>Stationeers Prefab Kit &middot; Namespace <code>Stationeers.PrefabKit</code> &middot; MIT Licence</p>
+		</div>
+	</footer>
+	<script defer src="./search-index.js"></script>
+	<script defer src="./search.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-core.min.js" data-manual></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-clike.min.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-csharp.min.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-markup.min.js"></script>
+	<script>
+		document.addEventListener("DOMContentLoaded", function () {
+			if (!window.Prism) {
+				return;
+			}
+			document.querySelectorAll("td:first-child > code").forEach(function (el) {
+				if (!el.querySelector("a") && !el.className) {
+					el.className = "language-csharp";
+				}
+			});
+			Prism.highlightAll();
+		});
+	</script>
+</body>
+</html>
