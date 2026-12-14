@@ -61,31 +61,35 @@
 						<tbody>
 							<tr>
 								<td data-label="Class"><code><a href="./prefabs.html#prefab-clone-helper">PrefabCloneHelper</a></code></td>
-								<td data-label="Purpose">One-call cloning, PCB accent recolouring, thumbnail rendering, and registration for <code>DynamicThing</code> prefabs.</td>
+								<td data-label="Purpose">Dormant cloning (<code>CloneDormant</code>, <code>CloneDormantWithSwap&lt;TSource, TTarget&gt;</code>), one-call <code>CloneAndRegister</code> with PCB accent recolouring and thumbnail rendering, and unified <code>Reset()</code>.</td>
 							</tr>
 							<tr>
 								<td data-label="Class"><code><a href="./prefabs.html#prefab-registry-helper">PrefabRegistryHelper</a></code></td>
-								<td data-label="Purpose">Headless detection, kit cloning, craftable prefab &amp; <code>InputPrefabs</code> registration, mesh stripping, build-state clearing, renderer setup, and collider bounds fitting.</td>
+								<td data-label="Purpose">Headless detection, kit cloning, craftable &amp; structure registration, <code>InputPrefabs</code> sync, mesh/LOD stripping, build-state clearing, renderer setup, constructable kit helpers, bounds fitting, and mesh/child inspection.</td>
 							</tr>
 							<tr>
 								<td data-label="Class"><code><a href="./prefabs.html#prefab-localization">PrefabLocalization</a></code></td>
-								<td data-label="Purpose">Registers thing display names, descriptions, and slot labels in both active and fallback localisation tables.</td>
+								<td data-label="Purpose">Registers thing display names, descriptions, and slot labels in active and fallback tables, automatically reapplying entries on XML language reloads.</td>
 							</tr>
 							<tr>
 								<td data-label="Class"><code><a href="./prefabs.html#prefab-recipe-helper">PrefabRecipeHelper</a></code></td>
 								<td data-label="Purpose">Duplicate-guarded recipe injection into fabricator <code>DynamicThingRecipeComparable</code> tables.</td>
 							</tr>
 							<tr>
-								<td data-label="Class"><code><a href="./assets-rendering.html#embedded-bundle-loader">EmbeddedBundleLoader</a></code></td>
-								<td data-label="Purpose">Reads embedded assembly resources, loads Unity AssetBundles from memory (reusing already-loaded bundles), and resolves assets by candidate name.</td>
+								<td data-label="Class"><code><a href="./prefabs.html#standalone-circuitboard-helper">StandaloneCircuitboardHelper</a></code></td>
+								<td data-label="Purpose">Suppresses vanilla <code>GasDisplay</code> / <code>Circuitboard</code> / <code>Motherboard</code> logic for custom standalone Console circuitboards.</td>
+							</tr>
+							<tr>
+								<td data-label="Class"><code><a href="./assets-rendering.html#embedded-bundle-loader">EmbeddedBundleLoader</a></code> &amp; <code><a href="./assets-rendering.html#embedded-bundle-handle">EmbeddedBundleHandle</a></code></td>
+								<td data-label="Purpose">Reads embedded assembly resources, manages cached CAB-safe AssetBundle loading/unloading with sentinel reuse, resolves assets by candidate name, and loads meshes.</td>
 							</tr>
 							<tr>
 								<td data-label="Class"><code><a href="./assets-rendering.html#prefab-material-helper">PrefabMaterialHelper</a></code></td>
-								<td data-label="Purpose">Resolves vanilla surface shaders, rebinds bundle shaders, and performs CPU pixel or RGB colour-band remapping.</td>
+								<td data-label="Purpose">Resolves vanilla surface shaders, creates cutout decal materials, rebinds bundle shaders, and performs CPU pixel or RGB colour-band remapping.</td>
 							</tr>
 							<tr>
 								<td data-label="Class"><code><a href="./assets-rendering.html#prefab-texture-helper">PrefabTextureHelper</a></code></td>
-								<td data-label="Purpose">GPU-to-CPU readable texture copies, downscaling, PCB HSV accent recolouring, cover UV tiling, luminance, paint swatch lookup, and emission helpers.</td>
+								<td data-label="Purpose">GPU-to-CPU readable texture copies, downscaling, PCB HSV accent recolouring, cover UV tiling, luminance, paint swatch lookup, emission helpers, and PNG/JPEG-to-<code>Sprite</code> loading.</td>
 							</tr>
 							<tr>
 								<td data-label="Class"><code><a href="./assets-rendering.html#prefab-thumbnail-renderer">PrefabThumbnailRenderer</a></code></td>

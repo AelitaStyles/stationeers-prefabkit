@@ -32,6 +32,7 @@
 				<li><a href="#prefab-registry-helper"><code>PrefabRegistryHelper</code></a></li>
 				<li><a href="#prefab-localization"><code>PrefabLocalization</code></a></li>
 				<li><a href="#prefab-recipe-helper"><code>PrefabRecipeHelper</code></a></li>
+				<li><a href="#standalone-circuitboard-helper"><code>StandaloneCircuitboardHelper</code></a></li>
 			</ul>
 		</aside>
 
@@ -65,6 +66,26 @@
 							</tr>
 						</thead>
 						<tbody>
+							<tr>
+								<td data-label="Signature"><code>CloneDormant&lt;T&gt;(T source, string prefabName, Action&lt;T&gt; configure = null) where T : Thing</code></td>
+								<td data-label="Returns"><code>T</code></td>
+								<td data-label="Behaviour">
+									Clones <code>source</code> under an inactive temporary parent so <code>Awake()</code> stays
+									dormant during <code>configure</code>, keeping <code>activeSelf</code> matching vanilla,
+									setting <code>PrefabName</code>, <code>PrefabHash</code>, and <code>_originalPrefab</code>,
+									then reparenting under <code>Prefab.PrefabsGameObject</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>CloneDormantWithSwap&lt;TSource, TTarget&gt;(TSource source, string prefabName, Action&lt;TTarget&gt; configure = null) where TSource : Thing where TTarget : Thing</code></td>
+								<td data-label="Returns"><code>TTarget</code></td>
+								<td data-label="Behaviour">
+									Dormant-clones <code>source</code>, adds <code>TTarget</code>, copies all shared instance
+									fields up the common base hierarchy, rebinds <code>Interactables[*].Parent</code> and
+									<code>Slots[*].Parent</code>, destroys the old <code>TSource</code> component, and invokes
+									<code>configure</code>.
+								</td>
+							</tr>
 							<tr>
 								<td data-label="Signature"><code>CloneAndRegister&lt;T&gt;(string sourceName, string prefabName, int prefabHash, string displayName, float targetAccentHue, string thumbnailName, out Sprite generatedThumbnail, Action&lt;T&gt; configure = null, MachineTier tier = MachineTier.TierOne) where T : DynamicThing</code></td>
 								<td data-label="Returns"><code>T</code></td>
@@ -102,9 +123,9 @@
 								<td data-label="Signature"><code>Reset()</code></td>
 								<td data-label="Returns"><code>void</code></td>
 								<td data-label="Behaviour">
-									Calls <code>PrefabThumbnailRenderer.Reset()</code> and
-									<code>PrefabTextureHelper.Reset()</code>. Invoke this in a <code>Prefab.Clear</code>
-									postfix.
+									Calls <code>PrefabThumbnailRenderer.Reset()</code>, <code>PrefabTextureHelper.Reset()</code>,
+									and <code>PrefabRegistryHelper.Reset()</code>. Invoke this in a <code>Prefab.Clear</code>
+									postfix (or <code>ModLifecycle.OnClearPrefabs</code>).
 								</td>
 							</tr>
 						</tbody>
@@ -187,6 +208,14 @@
 								</td>
 							</tr>
 							<tr>
+								<td data-label="Member"><code>RegisterStructurePrefab(Structure structure)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Registers a custom <code>Structure</code> with both <code>Prefab.RegisterExisting</code>
+									and <code>RegisterSourcePrefab</code>.
+								</td>
+							</tr>
+							<tr>
 								<td data-label="Member"><code>EnsureInputPrefabsEntry(DynamicThing prefab, Sprite thumbnail = null)</code></td>
 								<td data-label="Returns"><code>void</code></td>
 								<td data-label="Behaviour">
@@ -215,12 +244,13 @@
 								</td>
 							</tr>
 							<tr>
-								<td data-label="Member"><code>StripMeshComponents(GameObject root)</code></td>
+								<td data-label="Member"><code>StripMeshComponents(GameObject root, Func&lt;Transform, bool&gt; exclude = null, bool stripLodGroups = false)</code></td>
 								<td data-label="Returns"><code>void</code></td>
 								<td data-label="Behaviour">
-									Destroys (<code>DestroyImmediate</code>) all <code>MeshRenderer</code> components and
-									their paired <code>MeshFilter</code> components beneath <code>root</code> (including
-									inactive children).
+									Destroys (<code>DestroyImmediate</code>) <code>MeshRenderer</code>, paired
+									<code>MeshFilter</code>, and optionally <code>LODGroup</code> components beneath
+									<code>root</code> (including inactive children), skipping transforms matched by
+									<code>exclude</code>.
 								</td>
 							</tr>
 							<tr>
@@ -279,6 +309,39 @@
 									size, and sets <code>target.Bounds</code>.
 								</td>
 							</tr>
+							<tr>
+								<td data-label="Member"><code>AttachConstructable / DetachConstructable / MergeConstructables</code></td>
+								<td data-label="Returns"><code>bool</code> / <code>int</code></td>
+								<td data-label="Behaviour">
+									Attaches (updating BuildState 0 <code>ToolEntry</code> and deduplicating
+									<code>Constructables</code>), detaches, or merges <code>Structure</code> variants across
+									<code>MultiConstructor</code> kits.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>FindChildByNames(Transform root, params string[] names)</code> &amp; <code>FindRendererByChildNames(...)</code></td>
+								<td data-label="Returns"><code>Transform</code> / <code>MeshRenderer</code></td>
+								<td data-label="Behaviour">
+									Finds the first descendant transform (or its <code>MeshRenderer</code>) matching any
+									candidate name case-insensitively.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>MeasureSubmeshUvAspect(MeshRenderer renderer, int submeshIndex, float minAspect, float maxAspect, float defaultAspect)</code></td>
+								<td data-label="Returns"><code>float</code></td>
+								<td data-label="Behaviour">
+									Measures and caches the physical UV aspect ratio (<code>|dP/du| / |dP/dv|</code>) of a
+									readable mesh submesh. Cache is cleared by <code>Reset()</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>Reset()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Clears static mesh inspection caches (invoked automatically by
+									<code>PrefabCloneHelper.Reset()</code>).
+								</td>
+							</tr>
 						</tbody>
 					</table>
 				</div>
@@ -319,9 +382,8 @@ PrefabRegistryHelper.EnsureRendererPropertyDictionaries(myStructure);
 PrefabRegistryHelper.FitBoundsToModel(myStructure, modelInstance);
 
 // 3. Link structure to kit and register both
-myKit.Constructables.Add(myStructure);
-Prefab.RegisterExisting(myStructure);
-PrefabRegistryHelper.RegisterSourcePrefab(myStructure);
+PrefabRegistryHelper.AttachConstructable(myKit, myStructure);
+PrefabRegistryHelper.RegisterStructurePrefab(myStructure);
 PrefabRegistryHelper.RegisterCraftableDynamicThing(myKit, MachineTier.TierOne);</code></pre>
 			</section>
 
@@ -330,7 +392,9 @@ PrefabRegistryHelper.RegisterCraftableDynamicThing(myKit, MachineTier.TierOne);<
 				<p class="decl">public static class PrefabLocalization &middot; Stationeers.PrefabKit</p>
 				<p>
 					Writes display names, descriptions, and slot labels into both the active <code>Localization</code>
-					dictionary and Stationeers' fallback table so strings stay visible across language settings.
+					dictionary and Stationeers' fallback table, caching all entries and automatically reapplying them
+					via a Harmony postfix on <code>Localization.LoadLanguageFilesFromXml</code> whenever Stationeers
+					reloads XML language files.
 				</p>
 
 				<div tabindex="0" role="region" aria-labelledby="localization-caption" class="table-wrapper">
@@ -361,7 +425,22 @@ PrefabRegistryHelper.RegisterCraftableDynamicThing(myKit, MachineTier.TierOne);<
 								<td data-label="Behaviour">
 									Hashes <code>slotKey</code> with <code>Animator.StringToHash(slotKey)</code> and writes
 									<code>displayName</code> into both <code>Localization.SlotsName</code> and
-									<code>Localization.FallbackSlotsName</code>. Ignores null or empty keys.
+									<code>Localization.FallbackSlotsName</code>, caching it for language reloads. Ignores null or empty keys.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>ReapplyAll()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Reapplies all cached thing and slot entries into Stationeers' active and fallback
+									<code>Localization</code> tables (invoked automatically after XML language loads).
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Reset()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Clears cached localisation entries on plugin shutdown.
 								</td>
 							</tr>
 						</tbody>
@@ -455,6 +534,39 @@ changed |= PrefabRecipeHelper.TryInjectRecipe(
 if (changed) {
 	printer.GenerateRecipieList();
 }</code></pre>
+			</section>
+
+			<section aria-labelledby="standalone-circuitboard-helper">
+				<h2 id="standalone-circuitboard-helper"><code>StandaloneCircuitboardHelper</code></h2>
+				<p class="decl">public static class StandaloneCircuitboardHelper &middot; Stationeers.PrefabKit</p>
+				<p>
+					Suppresses vanilla <code>GasDisplay</code>, <code>Circuitboard</code>, and <code>Motherboard</code>
+					device-linking logic for custom standalone Console circuitboards cloned from vanilla boards.
+				</p>
+				<div tabindex="0" role="region" aria-labelledby="standalone-cb-caption" class="table-wrapper">
+					<table>
+						<caption id="standalone-cb-caption">StandaloneCircuitboardHelper methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>Register(string prefabName, bool blockConfigMode = false)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">Marks <code>prefabName</code> as a standalone circuitboard so vanilla patches treat it as operable without linked devices (and optionally block mode-screw config mode).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>IsRegistered(Motherboard board)</code></td>
+								<td data-label="Returns"><code>bool</code></td>
+								<td data-label="Behaviour">Returns <code>true</code> if <code>board</code> matches a registered standalone circuitboard prefab name.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
 			</section>
 		</div>
 	</main>

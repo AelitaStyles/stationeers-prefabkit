@@ -7,6 +7,13 @@ using Xunit;
 
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
 
+namespace UnityEngine.Rendering {
+	public enum BlendMode {
+		Zero = 0,
+		One = 1
+	}
+}
+
 namespace UnityEngine {
 	public enum TextureFormat {
 		RGBA32
@@ -37,6 +44,19 @@ namespace UnityEngine {
 	public enum MaterialGlobalIlluminationFlags {
 		None = 0,
 		EmissiveIsBlack = 4
+	}
+
+	[Flags]
+	public enum HideFlags {
+		None = 0,
+		HideInHierarchy = 1,
+		HideInInspector = 2,
+		DontSaveInEditor = 4,
+		NotEditable = 8,
+		DontSaveInBuild = 16,
+		DontUnloadUnusedAsset = 32,
+		DontSave = 52,
+		HideAndDontSave = 61
 	}
 
 	public struct Vector2 : IEquatable<Vector2> {
@@ -77,6 +97,7 @@ namespace UnityEngine {
 		public float a;
 
 		public static Color black => new(0f, 0f, 0f, 1f);
+		public static Color white => new(1f, 1f, 1f, 1f);
 
 		public Color(float r, float g, float b, float a = 1f) {
 			this.r = r;
@@ -181,6 +202,7 @@ namespace UnityEngine {
 
 	public class Object {
 		public string name { get; set; } = string.Empty;
+		public HideFlags hideFlags { get; set; }
 		public bool Destroyed { get; private set; }
 
 		public static void Destroy(Object obj) {
@@ -194,6 +216,14 @@ namespace UnityEngine {
 
 	public class GameObject : Object {
 		public List<MeshRenderer> MeshRenderers { get; } = new();
+		public MeshFilter MeshFilter { get; set; }
+
+		public T GetComponentInChildren<T>(bool includeInactive = false) where T : class {
+			if (typeof(T) == typeof(MeshFilter)) {
+				return MeshFilter as T;
+			}
+			return null;
+		}
 
 		public T[] GetComponentsInChildren<T>(bool includeInactive = false) where T : class {
 			if (typeof(T) == typeof(MeshRenderer)) {
@@ -284,6 +314,8 @@ namespace UnityEngine {
 
 	public class Material : Object {
 		public Shader shader { get; set; }
+		public Color color { get; set; } = Color.white;
+		public int renderQueue { get; set; }
 		public Texture mainTexture { get; set; }
 		public Vector2 mainTextureScale { get; set; } = Vector2.one;
 		public Vector2 mainTextureOffset { get; set; } = Vector2.zero;
@@ -293,14 +325,22 @@ namespace UnityEngine {
 		public HashSet<int> SupportedIntProperties { get; } = new();
 		public HashSet<string> EnabledKeywords { get; } = new(StringComparer.Ordinal);
 		public Dictionary<int, float> FloatProperties { get; } = new();
+		public Dictionary<string, float> NamedFloatProperties { get; } = new(StringComparer.Ordinal);
+		public Dictionary<string, int> NamedIntProperties { get; } = new(StringComparer.Ordinal);
 		public Dictionary<int, Texture> TextureProperties { get; } = new();
 		public Dictionary<int, Color> ColorProperties { get; } = new();
 
 		public Material() { }
 
+		public Material(Shader shader) {
+			this.shader = shader;
+		}
+
 		public Material(Material source) {
 			if (source == null) return;
 			shader = source.shader;
+			color = source.color;
+			renderQueue = source.renderQueue;
 			mainTexture = source.mainTexture;
 			mainTextureScale = source.mainTextureScale;
 			mainTextureOffset = source.mainTextureOffset;
@@ -309,21 +349,33 @@ namespace UnityEngine {
 		public bool HasProperty(string propertyName) => SupportedStringProperties.Contains(propertyName);
 		public bool HasProperty(int nameId) => SupportedIntProperties.Contains(nameId);
 		public void SetFloat(int nameId, float value) => FloatProperties[nameId] = value;
+		public void SetFloat(string name, float value) => NamedFloatProperties[name] = value;
+		public void SetInt(string name, int value) => NamedIntProperties[name] = value;
 		public void SetTexture(int nameId, Texture value) => TextureProperties[nameId] = value;
 		public void SetColor(int nameId, Color value) => ColorProperties[nameId] = value;
 		public void EnableKeyword(string keyword) => EnabledKeywords.Add(keyword);
 		public void DisableKeyword(string keyword) => EnabledKeywords.Remove(keyword);
 	}
 
+	public class Mesh : Object { }
+
+	public class MeshFilter : Object {
+		public Mesh sharedMesh { get; set; }
+	}
+
 	public class AssetBundle : Object {
 		public static List<AssetBundle> LoadedBundles { get; } = new();
 		public static Func<byte[], AssetBundle> LoadFromMemoryHandler { get; set; }
 
+		public bool isStreamedSceneAssetBundle { get; set; }
+		public bool Unloaded { get; private set; }
 		public Dictionary<string, Object> Assets { get; } = new(StringComparer.Ordinal);
 
 		public static IEnumerable<AssetBundle> GetAllLoadedAssetBundles() => LoadedBundles;
 
 		public static AssetBundle LoadFromMemory(byte[] binary) => LoadFromMemoryHandler?.Invoke(binary);
+
+		public void Unload(bool unloadAllLoadedObjects) => Unloaded = true;
 
 		public T LoadAsset<T>(string assetName) where T : Object =>
 			assetName != null && Assets.TryGetValue(assetName, out Object value) ? value as T : null;

@@ -19,6 +19,47 @@ public static class PrefabMaterialHelper {
 	private static readonly int GlossinessId = Shader.PropertyToID("_Glossiness");
 
 	/// <summary>
+	/// Creates a deferred-lit <c>Standard</c> Cutout material suitable for flush decals and icons so they
+	/// receive room lighting and shadows while discarding transparent pixels cleanly.
+	/// </summary>
+	public static Material CreateCutoutDecalMaterial(
+		Material sourceTemplate = null,
+		float cutoff = 0.35f,
+		float glossiness = 0.15f,
+		float metallic = 0f,
+		HideFlags hideFlags = HideFlags.None
+	) {
+		Material mat;
+		if (sourceTemplate != null) {
+			mat = new Material(sourceTemplate);
+		} else {
+			Shader shader = Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
+			if (shader == null) return null;
+			mat = new Material(shader);
+		}
+
+		mat.hideFlags = hideFlags;
+		mat.color = Color.white;
+		mat.mainTexture = null;
+
+		if (mat.shader != null && mat.shader.name == "Standard") {
+			mat.SetFloat("_Mode", 1f);
+			mat.SetFloat("_Cutoff", cutoff);
+			mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+			mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
+			mat.SetInt("_ZWrite", 1);
+			mat.EnableKeyword("_ALPHATEST_ON");
+			mat.DisableKeyword("_ALPHABLEND_ON");
+			mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+			mat.renderQueue = 2450;
+			mat.SetFloat(GlossinessId, glossiness);
+			mat.SetFloat(MetallicId, metallic);
+			PrefabTextureHelper.ClearEmission(mat);
+		}
+		return mat;
+	}
+
+	/// <summary>
 	/// Resolves a valid Stationeers surface shader from <paramref name="vanillaTemplate"/>'s paintable
 	/// material or renderers, falling back to vanilla <c>ItemSprayCanWhite</c> and then <c>Shader.Find("Standard")</c>.
 	/// </summary>

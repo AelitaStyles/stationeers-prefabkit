@@ -12,7 +12,7 @@ namespace Stationeers.PrefabKit;
 /// <summary>
 /// Shared texture, HSV accent recolour, emission, UV tiling, and colour utilities for custom prefabs.
 /// </summary>
-public static class PrefabTextureHelper {
+public static partial class PrefabTextureHelper {
 	/// <summary>Shader property ID for Standard <c>_EmissionColor</c>.</summary>
 	public static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
@@ -38,7 +38,7 @@ public static class PrefabTextureHelper {
 	/// preserving aspect ratio. Returns <paramref name="source"/> unchanged if it already fits.
 	/// </summary>
 	public static Texture2D ResizeIfLarger(Texture2D source, int maxDimension, bool destroySource = false, bool mipChain = false) {
-		if (source == null || maxDimension <= 0) {
+		if (PrefabRegistryHelper.IsHeadless || source == null || maxDimension <= 0) {
 			return source;
 		}
 		int maxSide = Mathf.Max(source.width, source.height);
@@ -68,7 +68,7 @@ public static class PrefabTextureHelper {
 		bool makeNoLongerReadable = false,
 		RenderTextureReadWrite readWrite = RenderTextureReadWrite.sRGB
 	) {
-		if (source == null || width <= 0 || height <= 0) {
+		if (PrefabRegistryHelper.IsHeadless || source == null || width <= 0 || height <= 0) {
 			return null;
 		}
 
