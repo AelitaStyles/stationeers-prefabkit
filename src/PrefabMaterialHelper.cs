@@ -17,6 +17,7 @@ public static class PrefabMaterialHelper {
 	private const string ErrorShaderName = "Hidden/InternalErrorShader";
 	private static readonly int MetallicId = Shader.PropertyToID("_Metallic");
 	private static readonly int GlossinessId = Shader.PropertyToID("_Glossiness");
+	private static readonly List<Material> TrackedMaterials = new();
 
 	/// <summary>
 	/// Creates a deferred-lit <c>Standard</c> Cutout material suitable for flush decals and icons so they
@@ -211,6 +212,216 @@ public static class PrefabMaterialHelper {
 			p => IsWithinColorBand(p, targetRgb, tol) ? replacementRgb : p,
 			mipChain
 		);
+	}
+
+	/// <summary>
+	/// Copies the first <see cref="MeshFilter.sharedMesh"/> and cloned <see cref="MeshRenderer.sharedMaterials"/>
+	/// from <paramref name="bundleModel"/> onto <paramref name="target"/>, rebinding bundle shaders to the
+	/// resolved Stationeers surface shader and optionally tracking cloned materials for <see cref="Reset"/>.
+	/// </summary>
+	public static bool ApplyBundleMeshAndMaterials(
+		GameObject target,
+		GameObject bundleModel,
+		Thing vanillaTemplate = null,
+		bool trackForReset = true
+	) {
+		if (target == null || bundleModel == null || PrefabRegistryHelper.IsHeadless) {
+			return false;
+		}
+
+		bool applied = false;
+		MeshFilter targetFilter = target.GetComponentInChildren<MeshFilter>(true);
+		MeshFilter sourceFilter = bundleModel.GetComponentInChildren<MeshFilter>(true);
+		if (targetFilter != null && sourceFilter != null && sourceFilter.sharedMesh != null) {
+			targetFilter.sharedMesh = sourceFilter.sharedMesh;
+			applied = true;
+		}
+
+		MeshRenderer targetRenderer = target.GetComponentInChildren<MeshRenderer>(true);
+		MeshRenderer sourceRenderer = bundleModel.GetComponentInChildren<MeshRenderer>(true);
+		if (
+			targetRenderer != null
+			&& sourceRenderer != null
+			&& sourceRenderer.sharedMaterials != null
+			&& sourceRenderer.sharedMaterials.Length > 0
+		) {
+			Material[] vanillaMaterials = CollectVanillaMaterials(targetRenderer, vanillaTemplate, out Dictionary<string, Material> vanillaByName);
+			targetRenderer.sharedMaterials = MapBundleMaterials(sourceRenderer.sharedMaterials, vanillaMaterials, vanillaByName, trackForReset);
+			applied = true;
+		}
+
+		if (applied) {
+			RebindBundleShaders(target, ResolveStationeersShader(vanillaTemplate));
+		}
+
+		return applied;
+	}
+
+	/// <summary>
+	/// Instantiates <paramref name="bundleModel"/> as a child of <paramref name="target"/> (preserving
+	/// FBX import transforms), strips the cloned vanilla meshes, maps untextured FBX materials back onto
+	/// <paramref name="vanillaTemplate"/>'s real Stationeers materials by name, optionally aligns scale
+	/// and centre to the vanilla mesh bounds, and clears <c>Renderers</c>/<c>RocketRenderers</c> caches.
+	/// </summary>
+	public static GameObject InstantiateBundleModel(
+		Thing target,
+		GameObject bundleModel,
+		Thing vanillaTemplate = null,
+		Vector3? eulerCorrection = null,
+		bool alignToVanillaBounds = true,
+		bool trackForReset = true
+	) {
+		if (target == null || bundleModel == null || PrefabRegistryHelper.IsHeadless) {
+			return null;
+		}
+
+		MeshFilter vanillaFilter = target.GetComponentInChildren<MeshFilter>(true);
+		bool hasVanillaBounds = alignToVanillaBounds && vanillaFilter != null && vanillaFilter.sharedMesh != null;
+		Bounds vanillaLocalBounds = hasVanillaBounds
+			? ComputeLocalBounds(target.transform, vanillaFilter)
+			: default;
+
+		MeshRenderer vanillaRenderer = target.GetComponentInChildren<MeshRenderer>(true);
+		Material[] vanillaMaterials = CollectVanillaMaterials(vanillaRenderer, vanillaTemplate, out Dictionary<string, Material> vanillaByName);
+
+		GameObject modelRoot = Object.Instantiate(bundleModel, target.transform, false);
+		modelRoot.name = $"{target.PrefabName}_Model";
+		modelRoot.transform.localPosition = Vector3.zero;
+		modelRoot.transform.localRotation = eulerCorrection.HasValue
+			? Quaternion.Euler(eulerCorrection.Value)
+			: Quaternion.identity;
+		modelRoot.transform.localScale = Vector3.one;
+		PrefabRegistryHelper.SetLayerRecursively(modelRoot, target.gameObject.layer);
+
+		PrefabRegistryHelper.StripMeshComponents(
+			target.gameObject,
+			exclude: t => t != null && t.IsChildOf(modelRoot.transform)
+		);
+
+		if (hasVanillaBounds) {
+			MeshFilter modelFilter = modelRoot.GetComponentInChildren<MeshFilter>(true);
+			if (modelFilter != null && modelFilter.sharedMesh != null) {
+				Bounds modelLocalBounds = ComputeLocalBounds(target.transform, modelFilter);
+				if (modelLocalBounds.size.magnitude > 0.0001f && vanillaLocalBounds.size.magnitude > 0.0001f) {
+					float scaleRatio = vanillaLocalBounds.size.magnitude / modelLocalBounds.size.magnitude;
+					modelRoot.transform.localScale = Vector3.one * scaleRatio;
+					modelLocalBounds = ComputeLocalBounds(target.transform, modelFilter);
+				}
+				modelRoot.transform.localPosition += vanillaLocalBounds.center - modelLocalBounds.center;
+			}
+		}
+
+		foreach (MeshRenderer mr in modelRoot.GetComponentsInChildren<MeshRenderer>(true)) {
+			if (mr.sharedMaterials == null || mr.sharedMaterials.Length == 0) {
+				continue;
+			}
+			mr.sharedMaterials = MapBundleMaterials(mr.sharedMaterials, vanillaMaterials, vanillaByName, trackForReset);
+		}
+
+		RebindBundleShaders(modelRoot, ResolveStationeersShader(vanillaTemplate ?? target));
+		target.Renderers?.Clear();
+		target.RocketRenderers?.Clear();
+		return modelRoot;
+	}
+
+	private static Material[] CollectVanillaMaterials(
+		MeshRenderer targetRenderer,
+		Thing vanillaTemplate,
+		out Dictionary<string, Material> byName
+	) {
+		byName = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
+		MeshRenderer sourceRenderer = vanillaTemplate != null
+			? vanillaTemplate.GetComponentInChildren<MeshRenderer>(true)
+			: targetRenderer;
+		Material[] mats = sourceRenderer != null ? sourceRenderer.sharedMaterials : null;
+		if (mats == null) {
+			return null;
+		}
+		foreach (Material mat in mats) {
+			if (mat != null && !string.IsNullOrEmpty(mat.name)) {
+				string cleanName = mat.name.Replace(" (Instance)", string.Empty).Trim();
+				byName[cleanName] = mat;
+			}
+		}
+		return mats;
+	}
+
+	private static Material[] MapBundleMaterials(
+		Material[] sourceMats,
+		Material[] vanillaMaterials,
+		Dictionary<string, Material> vanillaByName,
+		bool trackForReset
+	) {
+		Material[] result = new Material[sourceMats.Length];
+		for (int i = 0; i < sourceMats.Length; i++) {
+			Material src = sourceMats[i];
+			bool hasTexture = src != null && src.HasProperty("_MainTex") && src.mainTexture != null;
+			string srcName = src != null
+				? src.name.Replace(" (Instance)", string.Empty).Trim()
+				: string.Empty;
+
+			// When an FBX material has no texture packed, reuse the matching vanilla Stationeers material
+			// by name, or by index only when the FBX material is an untextured default white/grey placeholder.
+			if (!hasTexture && !string.IsNullOrEmpty(srcName) && vanillaByName.TryGetValue(srcName, out Material vanillaMat)) {
+				result[i] = vanillaMat;
+				continue;
+			}
+			if (!hasTexture && IsDefaultPlaceholderMaterial(src) && vanillaMaterials != null && i < vanillaMaterials.Length && vanillaMaterials[i] != null) {
+				result[i] = vanillaMaterials[i];
+				continue;
+			}
+			if (src == null) {
+				continue;
+			}
+
+			Material clone = new(src);
+			result[i] = clone;
+			if (trackForReset) {
+				TrackedMaterials.Add(clone);
+			}
+		}
+		return result;
+	}
+
+	private static bool IsDefaultPlaceholderMaterial(Material mat) {
+		if (mat == null) {
+			return true;
+		}
+		if (!mat.HasProperty("_Color")) {
+			return true;
+		}
+		Color c = mat.color;
+		// Unity/Blender untextured FBX defaults are neutral grey/white (R == G == B >= 0.75).
+		return Mathf.Abs(c.r - c.g) < 0.02f && Mathf.Abs(c.g - c.b) < 0.02f && c.r >= 0.75f;
+	}
+
+	private static Bounds ComputeLocalBounds(Transform root, MeshFilter mf) {
+		Bounds meshBounds = mf.sharedMesh.bounds;
+		Vector3 min = meshBounds.min;
+		Vector3 max = meshBounds.max;
+		Matrix4x4 toRoot = root.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+
+		Bounds result = new(toRoot.MultiplyPoint3x4(min), Vector3.zero);
+		result.Encapsulate(toRoot.MultiplyPoint3x4(new Vector3(min.x, min.y, max.z)));
+		result.Encapsulate(toRoot.MultiplyPoint3x4(new Vector3(min.x, max.y, min.z)));
+		result.Encapsulate(toRoot.MultiplyPoint3x4(new Vector3(min.x, max.y, max.z)));
+		result.Encapsulate(toRoot.MultiplyPoint3x4(new Vector3(max.x, min.y, min.z)));
+		result.Encapsulate(toRoot.MultiplyPoint3x4(new Vector3(max.x, min.y, max.z)));
+		result.Encapsulate(toRoot.MultiplyPoint3x4(new Vector3(max.x, max.y, min.z)));
+		result.Encapsulate(toRoot.MultiplyPoint3x4(max));
+		return result;
+	}
+
+	/// <summary>
+	/// Destroys cloned materials tracked by <see cref="ApplyBundleMeshAndMaterials"/> (typically on <c>Prefab.Clear</c>).
+	/// </summary>
+	public static void Reset() {
+		for (int i = 0; i < TrackedMaterials.Count; i++) {
+			if (TrackedMaterials[i] != null) {
+				Object.Destroy(TrackedMaterials[i]);
+			}
+		}
+		TrackedMaterials.Clear();
 	}
 
 	private static bool IsValidShader(Shader shader) =>

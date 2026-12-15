@@ -180,7 +180,10 @@ public static class PrefabCloneHelper {
 		string thumbnailName,
 		out Sprite generatedThumbnail,
 		Action<T> configure = null,
-		MachineTier tier = MachineTier.TierOne
+		MachineTier tier = MachineTier.TierOne,
+		Vector3? thumbnailViewDir = null,
+		float thumbnailRollDeg = 0f,
+		int thumbnailSize = 256
 	) where T : DynamicThing {
 		generatedThumbnail = null;
 
@@ -210,8 +213,10 @@ public static class PrefabCloneHelper {
 			}
 			Sprite thumb = PrefabThumbnailRenderer.RenderSprite(
 				cloned,
+				viewDir: thumbnailViewDir,
+				cameraRollDeg: thumbnailRollDeg,
 				padRatio: 0.06f,
-				renderSize: 256,
+				renderSize: thumbnailSize,
 				spriteName: thumbnailName,
 				trackForReset: true,
 				softShadows: false,
@@ -246,6 +251,7 @@ public static class PrefabCloneHelper {
 	public static void Reset() {
 		PrefabThumbnailRenderer.Reset();
 		PrefabTextureHelper.Reset();
+		PrefabMaterialHelper.Reset();
 		PrefabRegistryHelper.Reset();
 	}
 }
