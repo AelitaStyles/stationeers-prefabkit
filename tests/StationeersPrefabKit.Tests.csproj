@@ -19,6 +19,12 @@
 
 	<ItemGroup>
 		<Compile Include="../src/EmbeddedBundleLoader.cs" Link="Production/EmbeddedBundleLoader.cs" />
+		<Compile Include="../src/Assets/MinimalJson.cs" Link="Production/Assets/MinimalJson.cs" />
+		<Compile Include="../src/Assets/GlbDataParser.cs" Link="Production/Assets/GlbDataParser.cs" />
+		<Compile Include="../src/Assets/GlbUnityBuilder.cs" Link="Production/Assets/GlbUnityBuilder.cs" />
+		<Compile Include="../src/Assets/DdsTextureLoader.cs" Link="Production/Assets/DdsTextureLoader.cs" />
+		<Compile Include="../src/Assets/WavAudioDecoder.cs" Link="Production/Assets/WavAudioDecoder.cs" />
+		<Compile Include="../src/Assets/EmbeddedAssetPack.cs" Link="Production/Assets/EmbeddedAssetPack.cs" />
 		<Compile Include="../src/PrefabLocalization.cs" Link="Production/PrefabLocalization.cs" />
 		<Compile Include="../src/PrefabMaterialHelper.cs" Link="Production/PrefabMaterialHelper.cs" />
 		<Compile Include="../src/PrefabRecipeHelper.cs" Link="Production/PrefabRecipeHelper.cs" />

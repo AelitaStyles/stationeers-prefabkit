@@ -12,11 +12,18 @@ namespace UnityEngine.Rendering {
 		Zero = 0,
 		One = 1
 	}
+
+	public enum IndexFormat {
+		UInt16 = 0,
+		UInt32 = 1
+	}
 }
 
 namespace UnityEngine {
 	public enum TextureFormat {
-		RGBA32
+		RGBA32,
+		DXT1,
+		DXT5
 	}
 
 	public enum RenderTextureFormat {
@@ -181,9 +188,69 @@ namespace UnityEngine {
 
 	public static class Mathf {
 		public static int Max(int a, int b) => Math.Max(a, b);
+		public static float Abs(float value) => MathF.Abs(value);
 		public static int Abs(int value) => Math.Abs(value);
 		public static int RoundToInt(float f) => (int)MathF.Round(f, MidpointRounding.ToEven);
 		public static float Clamp(float value, float min, float max) => Math.Clamp(value, min, max);
+		public static float Clamp01(float value) => Math.Clamp(value, 0f, 1f);
+	}
+
+	public struct Vector3 {
+		public float x;
+		public float y;
+		public float z;
+		public static Vector3 zero => new(0f, 0f, 0f);
+		public static Vector3 one => new(1f, 1f, 1f);
+		public float magnitude => MathF.Sqrt(x * x + y * y + z * z);
+		public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
+		public static Vector3 operator +(Vector3 a, Vector3 b) => new(a.x + b.x, a.y + b.y, a.z + b.z);
+		public static Vector3 operator -(Vector3 a, Vector3 b) => new(a.x - b.x, a.y - b.y, a.z - b.z);
+		public static Vector3 operator *(Vector3 a, float s) => new(a.x * s, a.y * s, a.z * s);
+	}
+
+	public struct Bounds {
+		public Vector3 center;
+		public Vector3 size;
+		public Vector3 min => new(center.x - size.x * 0.5f, center.y - size.y * 0.5f, center.z - size.z * 0.5f);
+		public Vector3 max => new(center.x + size.x * 0.5f, center.y + size.y * 0.5f, center.z + size.z * 0.5f);
+		public Bounds(Vector3 center, Vector3 size) { this.center = center; this.size = size; }
+		public void Encapsulate(Vector3 point) { }
+	}
+
+	public struct Matrix4x4 {
+		public static Matrix4x4 identity => default;
+		public static Matrix4x4 operator *(Matrix4x4 a, Matrix4x4 b) => default;
+		public Vector3 MultiplyPoint3x4(Vector3 point) => point;
+	}
+
+	public struct Vector4 {
+		public float x;
+		public float y;
+		public float z;
+		public float w;
+		public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
+	}
+
+	public struct Quaternion {
+		public float x;
+		public float y;
+		public float z;
+		public float w;
+		public static Quaternion identity => new(0f, 0f, 0f, 1f);
+		public Quaternion(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
+		public static Quaternion Euler(Vector3 euler) => identity;
+		public static Quaternion operator *(Quaternion a, Quaternion b) => identity;
+	}
+
+	public class Transform : Object {
+		public Transform parent { get; private set; }
+		public Vector3 localPosition { get; set; }
+		public Quaternion localRotation { get; set; } = Quaternion.identity;
+		public Vector3 localScale { get; set; } = Vector3.one;
+		public Matrix4x4 worldToLocalMatrix => Matrix4x4.identity;
+		public Matrix4x4 localToWorldMatrix => Matrix4x4.identity;
+		public void SetParent(Transform p, bool worldPositionStays) => parent = p;
+		public bool IsChildOf(Transform other) => parent == other || this == other;
 	}
 
 	public static class Animator {
@@ -212,11 +279,28 @@ namespace UnityEngine {
 		public static void DestroyImmediate(Object obj) {
 			if (obj != null) obj.Destroyed = true;
 		}
+
+		public static T Instantiate<T>(T original, Transform parent, bool worldPositionStays) where T : Object => original;
 	}
 
 	public class GameObject : Object {
+		public Transform transform { get; } = new();
+		public int layer { get; set; }
+		public bool activeSelf { get; private set; } = true;
 		public List<MeshRenderer> MeshRenderers { get; } = new();
 		public MeshFilter MeshFilter { get; set; }
+
+		public GameObject() { }
+		public GameObject(string name) { this.name = name; }
+
+		public void SetActive(bool value) => activeSelf = value;
+
+		public T AddComponent<T>() where T : Object, new() {
+			T comp = new();
+			if (comp is MeshFilter mf) MeshFilter = mf;
+			if (comp is MeshRenderer mr) MeshRenderers.Add(mr);
+			return comp;
+		}
 
 		public T GetComponentInChildren<T>(bool includeInactive = false) where T : class {
 			if (typeof(T) == typeof(MeshFilter)) {
@@ -267,6 +351,8 @@ namespace UnityEngine {
 		public bool isReadable { get; set; }
 		public bool Applied { get; private set; }
 		public bool AppliedMipmaps { get; private set; }
+		public bool Compressed { get; private set; }
+		public byte[] RawTextureData { get; private set; }
 
 		public Texture2D(int width, int height, TextureFormat format = TextureFormat.RGBA32, bool mipChain = false) {
 			this.width = width;
@@ -274,6 +360,9 @@ namespace UnityEngine {
 			isReadable = true;
 			_pixels = new Color32[Math.Max(0, width * height)];
 		}
+
+		public void LoadRawTextureData(byte[] data) => RawTextureData = data;
+		public void Compress(bool highQuality) => Compressed = true;
 
 		public Color32[] GetPixels32() => (Color32[])_pixels.Clone();
 
@@ -357,9 +446,51 @@ namespace UnityEngine {
 		public void DisableKeyword(string keyword) => EnabledKeywords.Remove(keyword);
 	}
 
-	public class Mesh : Object { }
+	public static class ImageConversion {
+		public static bool LoadImage(Texture2D tex, byte[] data, bool markNonReadable = false) {
+			if (tex == null || data == null || data.Length == 0) return false;
+			tex.width = 4;
+			tex.height = 4;
+			if (markNonReadable) tex.isReadable = false;
+			return true;
+		}
+	}
+
+	public class AudioClip : Object {
+		public int samples { get; private set; }
+		public int channels { get; private set; }
+		public int frequency { get; private set; }
+		public float[] Data { get; private set; }
+
+		public static AudioClip Create(string name, int lengthSamples, int channels, int frequency, bool stream) =>
+			new() { name = name, samples = lengthSamples, channels = channels, frequency = frequency };
+
+		public bool SetData(float[] data, int offsetSamples) {
+			Data = data;
+			return true;
+		}
+	}
+
+	public class Mesh : Object {
+		public Bounds bounds { get; set; }
+		public Rendering.IndexFormat indexFormat { get; set; }
+		public Vector3[] vertices { get; set; }
+		public Vector3[] normals { get; set; }
+		public Vector4[] tangents { get; set; }
+		public Vector2[] uv { get; set; }
+		public Vector2[] uv2 { get; set; }
+		public Color[] colors { get; set; }
+		public int subMeshCount { get; set; }
+		public Dictionary<int, int[]> SubmeshTriangles { get; } = new();
+
+		public void SetTriangles(int[] triangles, int submesh, bool calculateBounds = true) =>
+			SubmeshTriangles[submesh] = triangles;
+		public void RecalculateNormals() { }
+		public void RecalculateBounds() { }
+	}
 
 	public class MeshFilter : Object {
+		public Transform transform { get; } = new();
 		public Mesh sharedMesh { get; set; }
 	}
 
@@ -417,9 +548,21 @@ namespace Assets.Scripts.Objects {
 	}
 
 	public class Thing : UnityEngine.Object {
+		public string PrefabName { get; set; } = string.Empty;
+		public UnityEngine.Transform transform { get; } = new();
+		public UnityEngine.GameObject gameObject { get; } = new();
+		public List<object> Renderers { get; } = new();
+		public List<object> RocketRenderers { get; } = new();
 		public CustomColorState CustomColor { get; set; }
 		public UnityEngine.Material PaintableMaterial { get; set; }
 		public List<UnityEngine.MeshRenderer> MeshRenderers { get; } = new();
+		public UnityEngine.MeshFilter MeshFilter { get; set; }
+
+		public T GetComponentInChildren<T>(bool includeInactive = false) where T : class {
+			if (typeof(T) == typeof(UnityEngine.MeshFilter)) return MeshFilter as T;
+			if (typeof(T) == typeof(UnityEngine.MeshRenderer)) return MeshRenderers.Count > 0 ? MeshRenderers[0] as T : null;
+			return null;
+		}
 
 		public T[] GetComponentsInChildren<T>(bool includeInactive = false) where T : class {
 			if (typeof(T) == typeof(UnityEngine.MeshRenderer)) {
@@ -477,5 +620,7 @@ namespace Reagents {
 namespace Stationeers.PrefabKit {
 	public static class PrefabRegistryHelper {
 		public static bool IsHeadless { get; set; }
+		public static void SetLayerRecursively(UnityEngine.GameObject root, int layer) { }
+		public static void StripMeshComponents(UnityEngine.GameObject root, Func<UnityEngine.Transform, bool> exclude = null) { }
 	}
 }
