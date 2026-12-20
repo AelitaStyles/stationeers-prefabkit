@@ -11,7 +11,8 @@ namespace Stationeers.PrefabKit;
 public static partial class PrefabTextureHelper {
 	/// <summary>
 	/// Decodes raw PNG/JPEG bytes into a <see cref="Sprite"/>, optionally cropping to the
-	/// non-transparent pixel bounding box. Returns <c>null</c> on headless servers or invalid data.
+	/// non-transparent pixel bounding box. Caller owns the returned sprite and its backing texture.
+	/// Returns <c>null</c> on headless servers or invalid data.
 	/// </summary>
 	public static Sprite LoadPngSprite(
 		byte[] imageBytes,
@@ -54,7 +55,7 @@ public static partial class PrefabTextureHelper {
 	/// <summary>
 	/// Decodes a white-on-transparent monochrome icon PNG into a trilinear mipmapped <see cref="Sprite"/>
 	/// with gently boosted mip alpha so thin glyphs stay legible when downscaled on small WorldSpace LCDs.
-	/// Returns <c>null</c> on headless servers or invalid data.
+	/// Caller owns the returned sprite and its backing texture. Returns <c>null</c> on headless servers or invalid data.
 	/// </summary>
 	public static Sprite LoadMonochromeIconSprite(
 		byte[] imageBytes,
@@ -99,8 +100,8 @@ public static partial class PrefabTextureHelper {
 	}
 
 	/// <summary>
-	/// Loads a PNG/JPEG file from disk into a <see cref="Sprite"/>. Returns <c>null</c> on headless
-	/// servers, missing files, or decode failure.
+	/// Loads a PNG/JPEG file from disk into a <see cref="Sprite"/>. Caller owns the returned sprite
+	/// and its backing texture. Returns <c>null</c> on headless servers, missing files, or decode failure.
 	/// </summary>
 	public static Sprite LoadPngSpriteFromFile(
 		string filePath,
@@ -139,20 +140,34 @@ public static partial class PrefabTextureHelper {
 		int maxY = -1;
 
 		for (int y = 0; y < h; y++) {
-			int row = y * w;
-			for (int x = 0; x < w; x++) {
-				if (pixels[row + x].a > alphaThreshold) {
-					if (x < minX) minX = x;
-					if (x > maxX) maxX = x;
-					if (y < minY) minY = y;
-					if (y > maxY) maxY = y;
-				}
-			}
+			ScanAlphaRow(pixels, y, w, alphaThreshold, ref minX, ref minY, ref maxX, ref maxY);
 		}
 
 		if (maxX < minX || maxY < minY) {
 			return new Rect(0f, 0f, w, h);
 		}
 		return new Rect(minX, minY, maxX - minX + 1, maxY - minY + 1);
+	}
+
+	private static void ScanAlphaRow(
+		Color32[] pixels,
+		int y,
+		int width,
+		byte alphaThreshold,
+		ref int minX,
+		ref int minY,
+		ref int maxX,
+		ref int maxY
+	) {
+		int row = y * width;
+		for (int x = 0; x < width; x++) {
+			if (pixels[row + x].a <= alphaThreshold) {
+				continue;
+			}
+			if (x < minX) minX = x;
+			if (x > maxX) maxX = x;
+			if (y < minY) minY = y;
+			if (y > maxY) maxY = y;
+		}
 	}
 }

@@ -22,12 +22,39 @@ public static class PrefabLocalization {
 	/// </summary>
 	public static void RegisterThing(int prefabHash, string displayName, string description = null) {
 		Localization.LocalizationThingDat entry = new() {
-			PrefabName = displayName,
+			PrefabName = displayName ?? string.Empty,
 			Description = description ?? string.Empty
 		};
 
 		RegisteredThings[prefabHash] = entry;
 		ApplyThing(prefabHash, entry);
+	}
+
+	/// <summary>
+	/// Renames an existing vanilla or modded thing while preserving its localised description,
+	/// caching the override so it survives language reloads.
+	/// </summary>
+	public static void RenameThing(int prefabHash, string newDisplayName) {
+		string description = GetExistingDescription(prefabHash);
+		RegisterThing(prefabHash, newDisplayName, description);
+	}
+
+	/// <summary>
+	/// Returns the currently registered description for <paramref name="prefabHash"/> from the active
+	/// or fallback localisation tables, or an empty string if none exists.
+	/// </summary>
+	public static string GetExistingDescription(int prefabHash) {
+		if (Localization.ThingLocalized != null
+			&& Localization.ThingLocalized.TryGetValue(prefabHash, out Localization.LocalizationThingDat active)
+			&& !string.IsNullOrEmpty(active.Description)) {
+			return active.Description;
+		}
+		if (Localization.FallbackThingsLocalized != null
+			&& Localization.FallbackThingsLocalized.TryGetValue(prefabHash, out Localization.LocalizationThingDat fallback)
+			&& !string.IsNullOrEmpty(fallback.Description)) {
+			return fallback.Description;
+		}
+		return string.Empty;
 	}
 
 	/// <summary>
@@ -46,9 +73,10 @@ public static class PrefabLocalization {
 	public static void RegisterSlot(string slotKey, string displayName) {
 		if (string.IsNullOrEmpty(slotKey)) return;
 		int hash = Animator.StringToHash(slotKey);
+		string safeName = displayName ?? string.Empty;
 
-		RegisteredSlots[hash] = displayName;
-		ApplySlot(hash, displayName);
+		RegisteredSlots[hash] = safeName;
+		ApplySlot(hash, safeName);
 	}
 
 	/// <summary>
@@ -72,6 +100,7 @@ public static class PrefabLocalization {
 		RegisteredSlots.Clear();
 	}
 
+	/// <summary>Writes a thing localisation entry to both active and fallback tables.</summary>
 	private static void ApplyThing(int prefabHash, Localization.LocalizationThingDat entry) {
 		if (Localization.ThingLocalized != null) {
 			Localization.ThingLocalized[prefabHash] = entry;
@@ -81,6 +110,7 @@ public static class PrefabLocalization {
 		}
 	}
 
+	/// <summary>Writes a slot localisation label to both active and fallback tables.</summary>
 	private static void ApplySlot(int slotHash, string displayName) {
 		if (Localization.SlotsName != null) {
 			Localization.SlotsName[slotHash] = displayName;

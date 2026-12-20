@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<TargetFramework>net10.0</TargetFramework>
+		<RollForward>Major</RollForward>
 		<IsPackable>false</IsPackable>
 		<LangVersion>latest</LangVersion>
 		<Nullable>disable</Nullable>
@@ -18,15 +19,19 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Compile Include="../src/EmbeddedBundleLoader.cs" Link="Production/EmbeddedBundleLoader.cs" />
+		<Compile Include="../src/MaterialVariantCache.cs" Link="Production/MaterialVariantCache.cs" />
+		<Compile Include="../src/Assets/BinaryAssetUtils.cs" Link="Production/Assets/BinaryAssetUtils.cs" />
 		<Compile Include="../src/Assets/MinimalJson.cs" Link="Production/Assets/MinimalJson.cs" />
 		<Compile Include="../src/Assets/GlbDataParser.cs" Link="Production/Assets/GlbDataParser.cs" />
+		<Compile Include="../src/Assets/GlbMeshTransformBaker.cs" Link="Production/Assets/GlbMeshTransformBaker.cs" />
 		<Compile Include="../src/Assets/GlbUnityBuilder.cs" Link="Production/Assets/GlbUnityBuilder.cs" />
 		<Compile Include="../src/Assets/DdsTextureLoader.cs" Link="Production/Assets/DdsTextureLoader.cs" />
 		<Compile Include="../src/Assets/WavAudioDecoder.cs" Link="Production/Assets/WavAudioDecoder.cs" />
 		<Compile Include="../src/Assets/EmbeddedAssetPack.cs" Link="Production/Assets/EmbeddedAssetPack.cs" />
 		<Compile Include="../src/PrefabLocalization.cs" Link="Production/PrefabLocalization.cs" />
+		<Compile Include="../src/BundleModelHelper.cs" Link="Production/BundleModelHelper.cs" />
 		<Compile Include="../src/PrefabMaterialHelper.cs" Link="Production/PrefabMaterialHelper.cs" />
+		<Compile Include="../src/PrefabSurfaceHelper.cs" Link="Production/PrefabSurfaceHelper.cs" />
 		<Compile Include="../src/PrefabRecipeHelper.cs" Link="Production/PrefabRecipeHelper.cs" />
 		<Compile Include="../src/PrefabTextureHelper.cs" Link="Production/PrefabTextureHelper.cs" />
 	</ItemGroup>

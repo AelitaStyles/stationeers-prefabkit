@@ -128,4 +128,25 @@ public sealed class PrefabMaterialHelperTests {
 		Prefab.Registered.Clear();
 		Assert.Same(standardShader, PrefabMaterialHelper.ResolveStationeersShader(null));
 	}
+
+	[Fact]
+	public void CreateCutoutDecalMaterial_HeadlessReturnsNull_ClientConfiguresStandardCutout() {
+		Shader.RegisteredShaders.Clear();
+		Shader standard = new() { name = "Standard" };
+		Shader.RegisteredShaders["Standard"] = standard;
+
+		PrefabRegistryHelper.IsHeadless = true;
+		try {
+			Assert.Null(PrefabMaterialHelper.CreateCutoutDecalMaterial());
+		} finally {
+			PrefabRegistryHelper.IsHeadless = false;
+		}
+
+		Material mat = PrefabMaterialHelper.CreateCutoutDecalMaterial(cutoff: 0.4f, hideFlags: HideFlags.HideAndDontSave);
+		Assert.NotNull(mat);
+		Assert.Equal(HideFlags.HideAndDontSave, mat.hideFlags);
+		Assert.Equal(2450, mat.renderQueue);
+		Assert.Equal(0.4f, mat.NamedFloatProperties["_Cutoff"], 4);
+		Assert.Contains("_ALPHATEST_ON", mat.EnabledKeywords);
+	}
 }

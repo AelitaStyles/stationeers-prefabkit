@@ -13,12 +13,14 @@ internal sealed class WavAudioData {
 }
 
 /// <summary>
-/// Pure-C# synchronous RIFF/WAVE decoder supporting uncompressed PCM (8-bit, 16-bit, 24-bit)
-/// and 4-bit Microsoft IMA-ADPCM (format tag <c>0x0011</c>, mono and stereo).
+/// Pure-C# synchronous RIFF/WAVE decoder supporting uncompressed PCM (8-bit, 16-bit, 24-bit),
+/// 4-bit Microsoft IMA-ADPCM (format tag <c>0x0011</c>, mono and stereo), and
+/// <c>WAVE_FORMAT_EXTENSIBLE</c> (<c>0xFFFE</c>) wrappers around either format.
 /// </summary>
 internal static class WavAudioDecoder {
 	private const ushort FormatPcm = 0x0001;
 	private const ushort FormatImaAdpcm = 0x0011;
+	private const ushort FormatExtensible = 0xFFFE;
 
 	private static readonly int[] ImaIndexTable = {
 		-1, -1, -1, -1, 2, 4, 6, 8,
@@ -37,71 +39,90 @@ internal static class WavAudioDecoder {
 		15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767
 	};
 
+	private struct WavHeaderInfo {
+		public ushort AudioFormat;
+		public int Channels;
+		public int SampleRate;
+		public int BlockAlign;
+		public int BitsPerSample;
+		public int SamplesPerBlock;
+		public bool FoundFmt;
+		public int DataOffset;
+		public int DataLength;
+		public int FactSampleCount;
+	}
+
 	/// <summary>Decodes a RIFF/WAVE byte buffer into normalised <c>[-1, 1]</c> float samples.</summary>
 	public static WavAudioData Decode(byte[] wavBytes) {
 		if (wavBytes == null || wavBytes.Length < 44) {
 			throw new FormatException("WAV data is too short.");
 		}
-		if (ReadUInt32(wavBytes, 0) != 0x46464952 || ReadUInt32(wavBytes, 8) != 0x45564157) {
+		if (BinaryAssetUtils.ReadUInt32(wavBytes, 0) != 0x46464952 || BinaryAssetUtils.ReadUInt32(wavBytes, 8) != 0x45564157) {
 			throw new FormatException("Invalid RIFF/WAVE header.");
 		}
 
-		ushort audioFormat = 0;
-		int channels = 0;
-		int sampleRate = 0;
-		int blockAlign = 0;
-		int bitsPerSample = 0;
-		int samplesPerBlock = 0;
-		bool foundFmt = false;
-
-		int dataOffset = -1;
-		int dataLength = 0;
-		int factSampleCount = -1;
-
-		int pos = 12;
-		while (pos + 8 <= wavBytes.Length) {
-			uint chunkId = ReadUInt32(wavBytes, pos);
-			int chunkSize = (int)ReadUInt32(wavBytes, pos + 4);
-			pos += 8;
-			if (chunkSize < 0 || pos + chunkSize > wavBytes.Length) {
-				chunkSize = Math.Max(0, wavBytes.Length - pos);
-			}
-
-			if (chunkId == 0x20746D66 && chunkSize >= 16) { // "fmt "
-				audioFormat = ReadUInt16(wavBytes, pos);
-				channels = ReadUInt16(wavBytes, pos + 2);
-				sampleRate = (int)ReadUInt32(wavBytes, pos + 4);
-				blockAlign = ReadUInt16(wavBytes, pos + 12);
-				bitsPerSample = ReadUInt16(wavBytes, pos + 14);
-				if (audioFormat == FormatImaAdpcm && chunkSize >= 20) {
-					samplesPerBlock = ReadUInt16(wavBytes, pos + 18);
-				}
-				foundFmt = true;
-			} else if (chunkId == 0x74636166 && chunkSize >= 4) { // "fact"
-				factSampleCount = (int)ReadUInt32(wavBytes, pos);
-			} else if (chunkId == 0x61746164) { // "data"
-				dataOffset = pos;
-				dataLength = chunkSize;
-			}
-
-			pos += chunkSize + (chunkSize & 1);
-		}
-
-		if (!foundFmt || dataOffset < 0 || channels <= 0 || sampleRate <= 0) {
+		WavHeaderInfo info = ParseChunks(wavBytes);
+		if (!info.FoundFmt || info.DataOffset < 0 || info.Channels <= 0 || info.SampleRate <= 0) {
 			throw new FormatException("WAV file is missing required fmt or data chunks.");
 		}
 
-		float[] samples = audioFormat switch {
-			FormatPcm => DecodePcm(wavBytes, dataOffset, dataLength, bitsPerSample),
-			FormatImaAdpcm => DecodeImaAdpcm(wavBytes, dataOffset, dataLength, channels, blockAlign, samplesPerBlock, factSampleCount),
-			_ => throw new FormatException($"Unsupported WAV audio format 0x{audioFormat:X4}.")
+		float[] samples = info.AudioFormat switch {
+			FormatPcm => DecodePcm(wavBytes, info.DataOffset, info.DataLength, info.BitsPerSample),
+			FormatImaAdpcm => DecodeImaAdpcm(wavBytes, info),
+			_ => throw new FormatException($"Unsupported WAV audio format 0x{info.AudioFormat:X4}.")
 		};
 
 		return new WavAudioData {
 			Samples = samples,
-			Channels = channels,
-			SampleRate = sampleRate
+			Channels = info.Channels,
+			SampleRate = info.SampleRate
 		};
+	}
+
+	private static WavHeaderInfo ParseChunks(byte[] wavBytes) {
+		WavHeaderInfo info = new() { DataOffset = -1, FactSampleCount = -1 };
+		int pos = 12;
+		while (pos + 8 <= wavBytes.Length) {
+			uint chunkId = BinaryAssetUtils.ReadUInt32(wavBytes, pos);
+			int chunkSize = ClampChunkSize(BinaryAssetUtils.ReadUInt32(wavBytes, pos + 4), pos + 8, wavBytes.Length);
+			pos += 8;
+			ProcessChunk(wavBytes, chunkId, pos, chunkSize, ref info);
+			pos += chunkSize + (chunkSize & 1);
+		}
+		return info;
+	}
+
+	private static int ClampChunkSize(uint chunkSize, int dataStart, int totalLength) {
+		long remaining = Math.Max(0, totalLength - dataStart);
+		return chunkSize > (ulong)remaining ? (int)remaining : (int)chunkSize;
+	}
+
+	private static void ProcessChunk(byte[] wavBytes, uint chunkId, int pos, int chunkSize, ref WavHeaderInfo info) {
+		if (chunkId == 0x20746D66 && chunkSize >= 16) { // "fmt "
+			ParseFmtChunk(wavBytes, pos, chunkSize, ref info);
+		} else if (chunkId == 0x74636166 && chunkSize >= 4) { // "fact"
+			info.FactSampleCount = (int)BinaryAssetUtils.ReadUInt32(wavBytes, pos);
+		} else if (chunkId == 0x61746164) { // "data"
+			info.DataOffset = pos;
+			info.DataLength = chunkSize;
+		}
+	}
+
+	private static void ParseFmtChunk(byte[] wavBytes, int pos, int chunkSize, ref WavHeaderInfo info) {
+		info.AudioFormat = BinaryAssetUtils.ReadUInt16(wavBytes, pos);
+		info.Channels = BinaryAssetUtils.ReadUInt16(wavBytes, pos + 2);
+		info.SampleRate = (int)BinaryAssetUtils.ReadUInt32(wavBytes, pos + 4);
+		info.BlockAlign = BinaryAssetUtils.ReadUInt16(wavBytes, pos + 12);
+		info.BitsPerSample = BinaryAssetUtils.ReadUInt16(wavBytes, pos + 14);
+		if (info.AudioFormat == FormatExtensible && chunkSize >= 40) {
+			info.AudioFormat = BinaryAssetUtils.ReadUInt16(wavBytes, pos + 24);
+			if (info.AudioFormat == FormatImaAdpcm && chunkSize >= 42) {
+				info.SamplesPerBlock = BinaryAssetUtils.ReadUInt16(wavBytes, pos + 40);
+			}
+		} else if (info.AudioFormat == FormatImaAdpcm && chunkSize >= 20) {
+			info.SamplesPerBlock = BinaryAssetUtils.ReadUInt16(wavBytes, pos + 18);
+		}
+		info.FoundFmt = true;
 	}
 
 	private static float[] DecodePcm(byte[] data, int offset, int length, int bitsPerSample) {
@@ -135,15 +156,9 @@ internal static class WavAudioDecoder {
 		return output;
 	}
 
-	private static float[] DecodeImaAdpcm(
-		byte[] data,
-		int offset,
-		int length,
-		int channels,
-		int blockAlign,
-		int samplesPerBlock,
-		int factSampleCount
-	) {
+	private static float[] DecodeImaAdpcm(byte[] data, WavHeaderInfo info) {
+		int channels = info.Channels;
+		int blockAlign = info.BlockAlign;
 		if (channels is not (1 or 2)) {
 			throw new FormatException($"Unsupported IMA-ADPCM channel count {channels}.");
 		}
@@ -151,69 +166,120 @@ internal static class WavAudioDecoder {
 			throw new FormatException($"Invalid IMA-ADPCM blockAlign {blockAlign}.");
 		}
 
-		int blockCount = length / blockAlign;
-		if (samplesPerBlock <= 0) {
-			samplesPerBlock = ((blockAlign - 4 * channels) * 8) / (4 * channels) + 1;
-		}
+		int blockCount = info.DataLength / blockAlign;
+		int samplesPerBlock = info.SamplesPerBlock > 0
+			? info.SamplesPerBlock
+			: ((blockAlign - 4 * channels) * 8) / (4 * channels) + 1;
 
-		int totalFrames = blockCount * samplesPerBlock;
-		if (factSampleCount > 0 && factSampleCount < totalFrames) {
-			totalFrames = factSampleCount;
-		}
-
+		int totalFrames = ResolveImaTotalFrames(blockCount, samplesPerBlock, info.FactSampleCount);
 		float[] output = new float[totalFrames * channels];
+		int[] predictor = new int[channels];
+		int[] stepIndex = new int[channels];
 		int outFrame = 0;
 
 		for (int b = 0; b < blockCount && outFrame < totalFrames; b++) {
-			int blockPos = offset + b * blockAlign;
+			int blockPos = info.DataOffset + b * blockAlign;
 			int blockEnd = blockPos + blockAlign;
 
-			int[] predictor = new int[channels];
-			int[] stepIndex = new int[channels];
-			for (int ch = 0; ch < channels; ch++) {
-				int hdr = blockPos + ch * 4;
-				predictor[ch] = (short)(data[hdr] | (data[hdr + 1] << 8));
-				stepIndex[ch] = Clamp(data[hdr + 2], 0, 88);
-				output[outFrame * channels + ch] = predictor[ch] / 32768f;
-			}
+			ReadImaBlockHeaders(data, blockPos, channels, predictor, stepIndex, output, outFrame);
 			outFrame++;
 
 			int cursor = blockPos + channels * 4;
 			int blockFramesRemaining = Math.Min(samplesPerBlock - 1, totalFrames - outFrame);
-
 			if (channels == 1) {
-				while (blockFramesRemaining > 0 && cursor < blockEnd) {
-					byte packed = data[cursor++];
-					int lo = DecodeImaNibble(packed & 0x0F, ref predictor[0], ref stepIndex[0]);
-					output[outFrame++] = lo / 32768f;
-					blockFramesRemaining--;
-					if (blockFramesRemaining > 0) {
-						int hi = DecodeImaNibble((packed >> 4) & 0x0F, ref predictor[0], ref stepIndex[0]);
-						output[outFrame++] = hi / 32768f;
-						blockFramesRemaining--;
-					}
-				}
+				outFrame = DecodeImaMonoBlock(data, cursor, blockEnd, blockFramesRemaining, predictor, stepIndex, output, outFrame);
 			} else {
-				// Stereo IMA-ADPCM interleaves 4-byte (8-sample) chunks per channel.
-				while (blockFramesRemaining > 0 && cursor + 8 <= blockEnd) {
-					int chunkFrames = Math.Min(8, blockFramesRemaining);
-					for (int ch = 0; ch < 2; ch++) {
-						int chPos = cursor + ch * 4;
-						for (int s = 0; s < chunkFrames; s++) {
-							byte packed = data[chPos + (s >> 1)];
-							int nibble = (s & 1) == 0 ? (packed & 0x0F) : ((packed >> 4) & 0x0F);
-							int decoded = DecodeImaNibble(nibble, ref predictor[ch], ref stepIndex[ch]);
-							output[(outFrame + s) * 2 + ch] = decoded / 32768f;
-						}
-					}
-					outFrame += chunkFrames;
-					blockFramesRemaining -= chunkFrames;
-					cursor += 8;
-				}
+				outFrame = DecodeImaStereoBlock(data, cursor, blockEnd, blockFramesRemaining, predictor, stepIndex, output, outFrame);
 			}
 		}
 
 		return output;
+	}
+
+	private static int ResolveImaTotalFrames(int blockCount, int samplesPerBlock, int factSampleCount) {
+		int totalFrames = blockCount * samplesPerBlock;
+		return factSampleCount > 0 && factSampleCount < totalFrames ? factSampleCount : totalFrames;
+	}
+
+	private static void ReadImaBlockHeaders(
+		byte[] data,
+		int blockPos,
+		int channels,
+		int[] predictor,
+		int[] stepIndex,
+		float[] output,
+		int outFrame
+	) {
+		for (int ch = 0; ch < channels; ch++) {
+			int hdr = blockPos + ch * 4;
+			predictor[ch] = (short)(data[hdr] | (data[hdr + 1] << 8));
+			stepIndex[ch] = Clamp(data[hdr + 2], 0, 88);
+			output[outFrame * channels + ch] = predictor[ch] / 32768f;
+		}
+	}
+
+	private static int DecodeImaMonoBlock(
+		byte[] data,
+		int cursor,
+		int blockEnd,
+		int remaining,
+		int[] predictor,
+		int[] stepIndex,
+		float[] output,
+		int outFrame
+	) {
+		while (remaining > 0 && cursor < blockEnd) {
+			byte packed = data[cursor++];
+			int lo = DecodeImaNibble(packed & 0x0F, ref predictor[0], ref stepIndex[0]);
+			output[outFrame++] = lo / 32768f;
+			remaining--;
+			if (remaining > 0) {
+				int hi = DecodeImaNibble((packed >> 4) & 0x0F, ref predictor[0], ref stepIndex[0]);
+				output[outFrame++] = hi / 32768f;
+				remaining--;
+			}
+		}
+		return outFrame;
+	}
+
+	private static int DecodeImaStereoBlock(
+		byte[] data,
+		int cursor,
+		int blockEnd,
+		int remaining,
+		int[] predictor,
+		int[] stepIndex,
+		float[] output,
+		int outFrame
+	) {
+		// Stereo IMA-ADPCM interleaves 4-byte (8-sample) chunks per channel.
+		while (remaining > 0 && cursor + 8 <= blockEnd) {
+			int chunkFrames = Math.Min(8, remaining);
+			DecodeImaStereoChannel(data, cursor, 0, chunkFrames, ref predictor[0], ref stepIndex[0], output, outFrame);
+			DecodeImaStereoChannel(data, cursor + 4, 1, chunkFrames, ref predictor[1], ref stepIndex[1], output, outFrame);
+			outFrame += chunkFrames;
+			remaining -= chunkFrames;
+			cursor += 8;
+		}
+		return outFrame;
+	}
+
+	private static void DecodeImaStereoChannel(
+		byte[] data,
+		int chPos,
+		int channel,
+		int chunkFrames,
+		ref int predictor,
+		ref int stepIndex,
+		float[] output,
+		int outFrame
+	) {
+		for (int s = 0; s < chunkFrames; s++) {
+			byte packed = data[chPos + (s >> 1)];
+			int nibble = (s & 1) == 0 ? (packed & 0x0F) : ((packed >> 4) & 0x0F);
+			int decoded = DecodeImaNibble(nibble, ref predictor, ref stepIndex);
+			output[(outFrame + s) * 2 + channel] = decoded / 32768f;
+		}
 	}
 
 	private static int DecodeImaNibble(int nibble, ref int predictor, ref int stepIndex) {
@@ -232,12 +298,9 @@ internal static class WavAudioDecoder {
 		return predictor;
 	}
 
-	private static int Clamp(int value, int min, int max) =>
-		value < min ? min : (value > max ? max : value);
-
-	private static ushort ReadUInt16(byte[] data, int offset) =>
-		(ushort)(data[offset] | (data[offset + 1] << 8));
-
-	private static uint ReadUInt32(byte[] data, int offset) =>
-		(uint)(data[offset] | (data[offset + 1] << 8) | (data[offset + 2] << 16) | (data[offset + 3] << 24));
+	private static int Clamp(int value, int min, int max) {
+		if (value < min) return min;
+		if (value > max) return max;
+		return value;
+	}
 }

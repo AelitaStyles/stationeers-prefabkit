@@ -10,7 +10,9 @@ using Xunit;
 namespace UnityEngine.Rendering {
 	public enum BlendMode {
 		Zero = 0,
-		One = 1
+		One = 1,
+		SrcAlpha = 5,
+		OneMinusSrcAlpha = 10
 	}
 
 	public enum IndexFormat {
@@ -47,6 +49,10 @@ namespace UnityEngine {
 		Clamp
 	}
 
+	public enum MeshTopology {
+		Triangles = 0
+	}
+
 	[Flags]
 	public enum MaterialGlobalIlluminationFlags {
 		None = 0,
@@ -78,7 +84,9 @@ namespace UnityEngine {
 			this.y = y;
 		}
 
-		public bool Equals(Vector2 other) => x.Equals(other.x) && y.Equals(other.y);
+		public bool Equals(Vector2 other) =>
+			BitConverter.SingleToInt32Bits(x) == BitConverter.SingleToInt32Bits(other.x)
+			&& BitConverter.SingleToInt32Bits(y) == BitConverter.SingleToInt32Bits(other.y);
 		public override bool Equals(object obj) => obj is Vector2 other && Equals(other);
 		public override int GetHashCode() => HashCode.Combine(x, y);
 	}
@@ -134,9 +142,9 @@ namespace UnityEngine {
 				h = 0f;
 				return;
 			}
-			if (max == rgbColor.r) {
+			if (MathF.Abs(max - rgbColor.r) <= 1e-6f) {
 				h = ((rgbColor.g - rgbColor.b) / delta) % 6f;
-			} else if (max == rgbColor.g) {
+			} else if (MathF.Abs(max - rgbColor.g) <= 1e-6f) {
 				h = ((rgbColor.b - rgbColor.r) / delta) + 2f;
 			} else {
 				h = ((rgbColor.r - rgbColor.g) / delta) + 4f;
@@ -161,7 +169,10 @@ namespace UnityEngine {
 		}
 
 		public bool Equals(Color other) =>
-			r.Equals(other.r) && g.Equals(other.g) && b.Equals(other.b) && a.Equals(other.a);
+			BitConverter.SingleToInt32Bits(r) == BitConverter.SingleToInt32Bits(other.r)
+			&& BitConverter.SingleToInt32Bits(g) == BitConverter.SingleToInt32Bits(other.g)
+			&& BitConverter.SingleToInt32Bits(b) == BitConverter.SingleToInt32Bits(other.b)
+			&& BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(other.a);
 		public override bool Equals(object obj) => obj is Color other && Equals(other);
 		public override int GetHashCode() => HashCode.Combine(r, g, b, a);
 	}
@@ -201,7 +212,16 @@ namespace UnityEngine {
 		public float z;
 		public static Vector3 zero => new(0f, 0f, 0f);
 		public static Vector3 one => new(1f, 1f, 1f);
-		public float magnitude => MathF.Sqrt(x * x + y * y + z * z);
+		public static Vector3 up => new(0f, 1f, 0f);
+		public static Vector3 right => new(1f, 0f, 0f);
+		public float sqrMagnitude => x * x + y * y + z * z;
+		public float magnitude => MathF.Sqrt(sqrMagnitude);
+		public Vector3 normalized {
+			get {
+				float mag = magnitude;
+				return mag > 1e-6f ? new Vector3(x / mag, y / mag, z / mag) : zero;
+			}
+		}
 		public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
 		public static Vector3 operator +(Vector3 a, Vector3 b) => new(a.x + b.x, a.y + b.y, a.z + b.z);
 		public static Vector3 operator -(Vector3 a, Vector3 b) => new(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -214,13 +234,26 @@ namespace UnityEngine {
 		public Vector3 min => new(center.x - size.x * 0.5f, center.y - size.y * 0.5f, center.z - size.z * 0.5f);
 		public Vector3 max => new(center.x + size.x * 0.5f, center.y + size.y * 0.5f, center.z + size.z * 0.5f);
 		public Bounds(Vector3 center, Vector3 size) { this.center = center; this.size = size; }
-		public void Encapsulate(Vector3 point) { }
+		public void Encapsulate(Vector3 point) {
+			// No-op in unit test stub.
+		}
 	}
 
 	public struct Matrix4x4 {
-		public static Matrix4x4 identity => default;
-		public static Matrix4x4 operator *(Matrix4x4 a, Matrix4x4 b) => default;
-		public Vector3 MultiplyPoint3x4(Vector3 point) => point;
+		public float m00;
+		public static Matrix4x4 identity => new() { m00 = 1f };
+		public float determinant => m00;
+		public Matrix4x4 inverse => this;
+		public Matrix4x4 transpose => this;
+		public float this[int index] {
+			get {
+				if (index == 0) return m00;
+				return index is 5 or 10 or 15 ? 1f : 0f;
+			}
+		}
+		public static Matrix4x4 operator *(Matrix4x4 a, Matrix4x4 b) => new() { m00 = a.m00 * b.m00 };
+		public Vector3 MultiplyPoint3x4(Vector3 point) => MathF.Abs(m00) <= 1e-6f ? point : new Vector3(point.x * m00, point.y, point.z);
+		public Vector3 MultiplyVector(Vector3 vector) => MultiplyPoint3x4(vector);
 	}
 
 	public struct Vector4 {
@@ -247,8 +280,8 @@ namespace UnityEngine {
 		public Vector3 localPosition { get; set; }
 		public Quaternion localRotation { get; set; } = Quaternion.identity;
 		public Vector3 localScale { get; set; } = Vector3.one;
-		public Matrix4x4 worldToLocalMatrix => Matrix4x4.identity;
-		public Matrix4x4 localToWorldMatrix => Matrix4x4.identity;
+		public Matrix4x4 worldToLocalMatrix { get; set; } = Matrix4x4.identity;
+		public Matrix4x4 localToWorldMatrix { get; set; } = Matrix4x4.identity;
 		public void SetParent(Transform p, bool worldPositionStays) => parent = p;
 		public bool IsChildOf(Transform other) => parent == other || this == other;
 	}
@@ -370,7 +403,9 @@ namespace UnityEngine {
 			_pixels = (Color32[])colors.Clone();
 		}
 
-		public void ReadPixels(Rect source, int destX, int destY) { }
+		public void ReadPixels(Rect source, int destX, int destY) {
+			// No-op in unit test stub.
+		}
 
 		public void Apply(bool updateMipmaps = true, bool makeNoLongerReadable = false) {
 			Applied = true;
@@ -394,11 +429,15 @@ namespace UnityEngine {
 			RenderTextureReadWrite readWrite
 		) => new() { width = width, height = height };
 
-		public static void ReleaseTemporary(RenderTexture temp) { }
+		public static void ReleaseTemporary(RenderTexture temp) {
+			// No-op in unit test stub.
+		}
 	}
 
 	public static class Graphics {
-		public static void Blit(Texture source, RenderTexture dest) { }
+		public static void Blit(Texture source, RenderTexture dest) {
+			// No-op in unit test stub.
+		}
 	}
 
 	public class Material : Object {
@@ -482,40 +521,29 @@ namespace UnityEngine {
 		public Color[] colors { get; set; }
 		public int subMeshCount { get; set; }
 		public Dictionary<int, int[]> SubmeshTriangles { get; } = new();
+		public Dictionary<int, MeshTopology> SubmeshTopologies { get; } = new();
 
 		public void SetTriangles(int[] triangles, int submesh, bool calculateBounds = true) =>
 			SubmeshTriangles[submesh] = triangles;
-		public void RecalculateNormals() { }
-		public void RecalculateBounds() { }
+		public int[] GetIndices(int submesh) =>
+			SubmeshTriangles.TryGetValue(submesh, out int[] tris) ? (int[])tris.Clone() : Array.Empty<int>();
+		public MeshTopology GetTopology(int submesh) =>
+			SubmeshTopologies.TryGetValue(submesh, out MeshTopology topology) ? topology : MeshTopology.Triangles;
+		public void SetIndices(int[] indices, MeshTopology topology, int submesh) {
+			SubmeshTriangles[submesh] = indices;
+			SubmeshTopologies[submesh] = topology;
+		}
+		public void RecalculateNormals() {
+			// No-op in unit test stub.
+		}
+		public void RecalculateBounds() {
+			// No-op in unit test stub.
+		}
 	}
 
 	public class MeshFilter : Object {
 		public Transform transform { get; } = new();
 		public Mesh sharedMesh { get; set; }
-	}
-
-	public class AssetBundle : Object {
-		public static List<AssetBundle> LoadedBundles { get; } = new();
-		public static Func<byte[], AssetBundle> LoadFromMemoryHandler { get; set; }
-
-		public bool isStreamedSceneAssetBundle { get; set; }
-		public bool Unloaded { get; private set; }
-		public Dictionary<string, Object> Assets { get; } = new(StringComparer.Ordinal);
-
-		public static IEnumerable<AssetBundle> GetAllLoadedAssetBundles() => LoadedBundles;
-
-		public static AssetBundle LoadFromMemory(byte[] binary) => LoadFromMemoryHandler?.Invoke(binary);
-
-		public void Unload(bool unloadAllLoadedObjects) => Unloaded = true;
-
-		public T LoadAsset<T>(string assetName) where T : Object =>
-			assetName != null && Assets.TryGetValue(assetName, out Object value) ? value as T : null;
-
-		public string[] GetAllAssetNames() {
-			string[] names = new string[Assets.Count];
-			Assets.Keys.CopyTo(names, 0);
-			return names;
-		}
 	}
 }
 
@@ -572,7 +600,9 @@ namespace Assets.Scripts.Objects {
 		}
 	}
 
-	public class DynamicThing : Thing { }
+	public class DynamicThing : Thing {
+		public Reagents.MachineTier RecipeTier { get; set; }
+	}
 
 	public class Recipe {
 		public string Label { get; set; }
@@ -620,7 +650,16 @@ namespace Reagents {
 namespace Stationeers.PrefabKit {
 	public static class PrefabRegistryHelper {
 		public static bool IsHeadless { get; set; }
-		public static void SetLayerRecursively(UnityEngine.GameObject root, int layer) { }
-		public static void StripMeshComponents(UnityEngine.GameObject root, Func<UnityEngine.Transform, bool> exclude = null) { }
+		public static void SetLayerRecursively(UnityEngine.GameObject root, int layer) {
+			// No-op in unit test stub.
+		}
+		public static void StripMeshComponents(UnityEngine.GameObject root, Func<UnityEngine.Transform, bool> exclude = null) {
+			// No-op in unit test stub.
+		}
+		public static void ApplySharedMaterials(Assets.Scripts.Objects.Thing owner, UnityEngine.MeshRenderer renderer, UnityEngine.Material[] materials) {
+			if (renderer != null) {
+				renderer.sharedMaterials = materials;
+			}
+		}
 	}
 }

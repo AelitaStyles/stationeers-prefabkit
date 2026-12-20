@@ -50,6 +50,19 @@ public sealed class DdsTextureLoaderTests {
 		Assert.Throws<FormatException>(() => DdsTextureLoader.Parse(bad));
 	}
 
+	[Fact]
+	public void Parse_TruncatedHugeDimensions_ThrowsFormatExceptionWithoutOverflow() {
+		byte[] headerOnly = new byte[128 + 16];
+		WriteUInt32(headerOnly, 0, 0x20534444u);
+		WriteUInt32(headerOnly, 4, 124u);
+		WriteUInt32(headerOnly, 12, 65536u);
+		WriteUInt32(headerOnly, 16, 65536u);
+		WriteUInt32(headerOnly, 28, 17u);
+		WriteUInt32(headerOnly, 84, 0x35545844u); // DXT5
+
+		Assert.Throws<FormatException>(() => DdsTextureLoader.Parse(headerOnly));
+	}
+
 	private static byte[] BuildSyntheticDds(int width, int height, int mipCount, uint fourCc, int blockBytes) {
 		int payloadSize = 0;
 		int w = width;

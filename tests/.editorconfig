@@ -1,0 +1,3 @@
+# TestStubs.cs mirrors UnityEngine enum names (HideFlags, MaterialGlobalIlluminationFlags) verbatim
+[TestStubs.cs]
+dotnet_diagnostic.S2344.severity = none

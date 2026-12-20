@@ -70,15 +70,18 @@ public static class StandaloneCircuitboardHelper {
 	private static bool GasDisplayButtonToggleModePrefix(GasDisplay __instance) =>
 		!IsRegistered(__instance);
 
-	[HarmonyPatch(typeof(GasDisplay), nameof(GasDisplay.CanDeviceLink))]
-	[HarmonyPrefix]
-	private static bool GasDisplayCanDeviceLinkPrefix(GasDisplay __instance, ref bool __result) {
-		if (IsRegistered(__instance)) {
-			__result = false;
+	private static bool ReturnFalseIfRegistered(Motherboard board, ref bool result) {
+		if (IsRegistered(board)) {
+			result = false;
 			return false;
 		}
 		return true;
 	}
+
+	[HarmonyPatch(typeof(GasDisplay), nameof(GasDisplay.CanDeviceLink))]
+	[HarmonyPrefix]
+	private static bool GasDisplayCanDeviceLinkPrefix(GasDisplay __instance, ref bool __result) =>
+		ReturnFalseIfRegistered(__instance, ref __result);
 
 	[HarmonyPatch(typeof(Circuitboard), nameof(Circuitboard.DeviceListChangeTask))]
 	[HarmonyPrefix]
@@ -125,23 +128,13 @@ public static class StandaloneCircuitboardHelper {
 
 	[HarmonyPatch(typeof(Motherboard), nameof(Motherboard.IsError), MethodType.Getter)]
 	[HarmonyPrefix]
-	private static bool MotherboardIsErrorPrefix(Motherboard __instance, ref bool __result) {
-		if (IsRegistered(__instance)) {
-			__result = false;
-			return false;
-		}
-		return true;
-	}
+	private static bool MotherboardIsErrorPrefix(Motherboard __instance, ref bool __result) =>
+		ReturnFalseIfRegistered(__instance, ref __result);
 
 	[HarmonyPatch(typeof(GasDisplay), nameof(GasDisplay.IsError), MethodType.Getter)]
 	[HarmonyPrefix]
-	private static bool GasDisplayIsErrorPrefix(GasDisplay __instance, ref bool __result) {
-		if (IsRegistered(__instance)) {
-			__result = false;
-			return false;
-		}
-		return true;
-	}
+	private static bool GasDisplayIsErrorPrefix(GasDisplay __instance, ref bool __result) =>
+		ReturnFalseIfRegistered(__instance, ref __result);
 
 	[HarmonyPatch(typeof(Motherboard), nameof(Motherboard.OnInsertedToComputer))]
 	[HarmonyPostfix]

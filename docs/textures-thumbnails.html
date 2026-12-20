@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Textures &amp; Thumbnails | Stationeers Prefab Kit</title>
+	<meta name="description" content="API reference for PrefabTextureHelper, SwatchPaletteSampler, PrefabCacheCleanup, and PrefabThumbnailRenderer in Stationeers Prefab Kit.">
+	<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+
+	<header class="site-header">
+		<div class="header-inner">
+			<a class="site-brand" href="./index.html">Stationeers Prefab Kit</a>
+			<nav class="primary-nav" aria-label="Primary">
+				<ul>
+					<li><a href="./index.html">Overview</a></li>
+					<li><a href="./prefabs.html">Prefabs</a></li>
+					<li><a href="./recipes-metadata.html">Recipes &amp; Metadata</a></li>
+					<li><a href="./materials-assets.html">Assets &amp; Materials</a></li>
+					<li><a href="./textures-thumbnails.html" aria-current="page">Textures &amp; Thumbnails</a></li>
+				</ul>
+			</nav>
+		</div>
+	</header>
+
+	<main id="main-content" class="page-layout">
+		<aside class="page-toc" aria-label="On this page">
+			<p class="page-toc-title">On this page</p>
+			<ul>
+				<li><a href="#prefab-texture-helper"><code>PrefabTextureHelper</code></a></li>
+				<li><a href="#swatch-palette-sampler"><code>SwatchPaletteSampler</code></a></li>
+				<li><a href="#prefab-cache-cleanup"><code>PrefabCacheCleanup</code></a></li>
+				<li><a href="#prefab-thumbnail-renderer"><code>PrefabThumbnailRenderer</code></a></li>
+			</ul>
+		</aside>
+
+		<div class="page-content">
+			<section class="page-intro">
+				<h1>Textures &amp; Thumbnails</h1>
+				<p class="lead">
+					Read back and downscale textures, recolour PCB solder masks, control emission, load sprites,
+					sample <code>ColorSwatch</code> palettes, dispose texture caches, and render off-screen 3D
+					thumbnails.
+				</p>
+			</section>
+
+			<section aria-labelledby="prefab-texture-helper">
+				<h2 id="prefab-texture-helper"><code>PrefabTextureHelper</code></h2>
+				<p class="decl">public static class PrefabTextureHelper &middot; Stationeers.PrefabKit</p>
+				<p>
+					GPU-to-CPU texture readback, aspect-preserving downscaling, HSV PCB solder-mask recolouring,
+					centre-cropped cover UV tiling, perceived luminance, paint-swatch index lookup, and Standard-shader
+					emission control.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="texture-helper-caption" class="table-wrapper">
+					<table>
+						<caption id="texture-helper-caption">PrefabTextureHelper fields and methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Member</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Member"><code>static readonly int EmissionColorId</code></td>
+								<td data-label="Returns"><code>int</code></td>
+								<td data-label="Behaviour">Cached <code>Shader.PropertyToID("_EmissionColor")</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>static readonly int EmissionMapId</code></td>
+								<td data-label="Returns"><code>int</code></td>
+								<td data-label="Behaviour">Cached <code>Shader.PropertyToID("_EmissionMap")</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>CopyToReadable(Texture source)</code></td>
+								<td data-label="Returns"><code>Texture2D</code></td>
+								<td data-label="Behaviour">
+									Copies any GPU texture (including non-readable) at native resolution into a readable RGBA32
+									<code>Texture2D</code> via <code>BlitToReadable</code>. Caller owns the result.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>BlitToReadable(Texture source, int width, int height, bool mipChain = false, bool makeNoLongerReadable = false, RenderTextureReadWrite readWrite = RenderTextureReadWrite.sRGB)</code></td>
+								<td data-label="Returns"><code>Texture2D</code></td>
+								<td data-label="Behaviour">
+									Blits <code>source</code> into a temporary ARGB32 <code>RenderTexture</code>
+									(<code>width &times; height</code>), reads back an RGBA32 <code>Texture2D</code>, restores
+									<code>RenderTexture.active</code>, and releases the RT. Caller owns the result.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>ResizeIfLarger(Texture2D source, int maxDimension, bool destroySource = false, bool mipChain = false)</code></td>
+								<td data-label="Returns"><code>Texture2D</code></td>
+								<td data-label="Behaviour">
+									If <code>max(width, height) &gt; maxDimension</code>, downscales proportionally via
+									<code>BlitToReadable</code> and calls <code>Object.Destroy(source)</code> when
+									<code>destroySource</code> is <code>true</code>. Returns <code>source</code> unchanged
+									if it already fits.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>ApplyPcbAccentRecolour(GameObject root, float targetHue)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Clones <code>_MainTex</code> materials on all child <code>MeshRenderer</code>s under
+									<code>root</code> and shifts green/cyan/blue solder-mask pixels
+									(<code>h &isin; (0.20, 0.72)</code>, <code>s &gt; 0.22</code>, <code>v &gt; 0.08</code>)
+									to <code>targetHue</code> while leaving gold contacts and dark ICs untouched. Created
+									materials and textures are tracked internally and destroyed by <code>Reset()</code>.
+									No-op on headless servers.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>ApplyCoverTiling(Material material, Texture texture, float targetAspect)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Sets <code>material.mainTextureScale</code> and <code>mainTextureOffset</code> so
+									<code>texture</code> fills a surface of aspect ratio <code>targetAspect</code>
+									(width / height) centre-cropped without stretching. Resets to <code>(1, 1)</code> /
+									<code>(0, 0)</code> if inputs are null or non-positive.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>GetLuminance(Color color)</code></td>
+								<td data-label="Returns"><code>float</code></td>
+								<td data-label="Behaviour">
+									Returns Rec.601 perceived luminance: <code>0.299f * r + 0.587f * g + 0.114f * b</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>GetCustomColorIndex(Thing thing)</code></td>
+								<td data-label="Returns"><code>int</code></td>
+								<td data-label="Behaviour">
+									Returns <code>thing.CustomColor.Index</code> when <code>CustomColor</code> is set, or
+									<code>-1</code> if unpainted or null.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>SetEmission(Material material, Color color, Texture emissionMap = null, bool emissiveIsBlack = true)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Enables the <code>_EMISSION</code> keyword, sets <code>globalIlluminationFlags</code>
+									(<code>EmissiveIsBlack</code> when <code>emissiveIsBlack</code> is <code>true</code>,
+									otherwise <code>None</code>), and assigns <code>_EmissionMap</code> and
+									<code>_EmissionColor</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>ClearEmission(Material material)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Sets <code>_EmissionColor</code> to <code>Color.black</code>, clears
+									<code>_EmissionMap</code> to <code>null</code>, and disables the
+									<code>_EMISSION</code> keyword.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>LoadPngSprite(byte[] imageBytes, string spriteName = null, float pixelsPerUnit = 100f, bool tightCrop = false, byte alphaThreshold = 12, FilterMode filterMode = FilterMode.Bilinear)</code></td>
+								<td data-label="Returns"><code>Sprite</code></td>
+								<td data-label="Behaviour">
+									Decodes PNG/JPEG bytes into a <code>Sprite</code> (optionally cropping to non-transparent
+									bounds). Caller owns the sprite and texture. Returns <code>null</code> when headless or
+									invalid.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>LoadMonochromeIconSprite(byte[] imageBytes, string spriteName = null, float pixelsPerUnit = 100f)</code></td>
+								<td data-label="Returns"><code>Sprite</code></td>
+								<td data-label="Behaviour">
+									Decodes a white-on-transparent icon PNG into a trilinear mipmapped <code>Sprite</code>
+									(aniso level 4) with boosted mip alpha for small WorldSpace LCDs. Caller owns the sprite
+									and texture. Returns <code>null</code> when headless or invalid.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>LoadPngSpriteFromFile(string filePath, string spriteName = null, float pixelsPerUnit = 100f, bool tightCrop = false, byte alphaThreshold = 12, FilterMode filterMode = FilterMode.Bilinear)</code></td>
+								<td data-label="Returns"><code>Sprite</code></td>
+								<td data-label="Behaviour">
+									Reads a PNG/JPEG from disk and forwards to <code>LoadPngSprite</code>. Returns
+									<code>null</code> when headless, missing, or invalid.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>Reset()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Destroys all materials and textures tracked by <code>ApplyPcbAccentRecolour</code>.
+									Call in a <code>Prefab.Clear</code> postfix (or via <code>PrefabCloneHelper.Reset()</code>).
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<h3>Example: downscaling, cover-tiling, and toggling emission</h3>
+<pre><code class="language-csharp">Texture2D fitted = PrefabTextureHelper.ResizeIfLarger(rawTex, maxDimension: 1024, destroySource: true);
+
+signMaterial.mainTexture = fitted;
+PrefabTextureHelper.ApplyCoverTiling(signMaterial, fitted, targetAspect: 2.0f);
+
+if (isPowered) {
+	PrefabTextureHelper.SetEmission(signMaterial, Color.white * 0.65f, emissionMap: fitted);
+} else {
+	PrefabTextureHelper.ClearEmission(signMaterial);
+}</code></pre>
+			</section>
+
+			<section aria-labelledby="swatch-palette-sampler">
+				<h2 id="swatch-palette-sampler"><code>SwatchPaletteSampler</code></h2>
+				<p class="decl">public static class SwatchPaletteSampler &middot; Stationeers.PrefabKit</p>
+				<p>
+					Samples and caches cells from Stationeers' 4&times;4 <code>ColorSwatch</code> palette textures
+					(columns <code>0..3</code> left-to-right, rows <code>0..3</code> top-to-bottom). Cleared by
+					<code>PrefabCloneHelper.Reset()</code>.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="swatch-sampler-caption" class="table-wrapper">
+					<table>
+						<caption id="swatch-sampler-caption">SwatchPaletteSampler methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>Sample(ColorSwatch swatch, int col, int row, Color32? fallback = null)</code></td>
+								<td data-label="Returns"><code>Color32</code></td>
+								<td data-label="Behaviour">
+									Samples cell <code>(col, row)</code> from <code>swatch.Normal.mainTexture</code>, caching
+									per colour index and cell. Falls back to a darkened tint of <code>swatch.Color</code> if
+									sampling fails, or <code>fallback ?? (18, 20, 24, 255)</code> when <code>swatch</code> is
+									null or running headless.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Reset()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Clears all cached swatch colour samples.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section aria-labelledby="prefab-cache-cleanup">
+				<h2 id="prefab-cache-cleanup"><code>PrefabCacheCleanup</code></h2>
+				<p class="decl">public static class PrefabCacheCleanup &middot; Stationeers.PrefabKit</p>
+				<p>
+					Destruction helpers for mod-owned <code>Texture2D</code> and <code>Sprite</code> caches cleared
+					on <code>Prefab.Clear</code> or plugin shutdown.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="cache-cleanup-caption" class="table-wrapper">
+					<table>
+						<caption id="cache-cleanup-caption">PrefabCacheCleanup methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>DestroyAndClear&lt;TKey&gt;(Dictionary&lt;TKey, Texture2D&gt; cache)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Destroys all non-null <code>Texture2D</code> values in <code>cache</code> and clears the
+									dictionary.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>DestroyAndClear&lt;TKey&gt;(Dictionary&lt;TKey, Sprite&gt; cache, bool destroyTextures = true)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Destroys all non-null <code>Sprite</code> values (and their backing
+									<code>sprite.texture</code> when <code>destroyTextures</code> is <code>true</code>) in
+									<code>cache</code> and clears the dictionary.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>DestroyAndClear(ICollection&lt;Texture2D&gt; textures)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Destroys all non-null <code>Texture2D</code> items in <code>textures</code> and clears
+									the collection.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section aria-labelledby="prefab-thumbnail-renderer">
+				<h2 id="prefab-thumbnail-renderer"><code>PrefabThumbnailRenderer</code></h2>
+				<p class="decl">public static class PrefabThumbnailRenderer &middot; Stationeers.PrefabKit</p>
+				<p>
+					Renders transparent, alpha-cropped 3D sprites without touching the live scene. Builds a temporary
+					mesh-only stage on Unity <strong>layer 30</strong> at <code>(-5200, -5200, -5200)</code>, masks scene
+					lights off layer 30, renders with an isolated directional key light and flat ambient, restores
+					<code>Light.cullingMask</code> and <code>RenderSettings</code> in a <code>finally</code> block, and
+					crops around <code>alpha &gt; 12</code>.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="thumbnail-renderer-caption" class="table-wrapper">
+					<table>
+						<caption id="thumbnail-renderer-caption">PrefabThumbnailRenderer methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>RenderSprite(Thing target, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.05f, int renderSize = 256, string spriteName = null, bool trackForReset = false, bool softShadows = false, Color? ambientLight = null, Func&lt;Material, Material&gt; materialOverride = null)</code></td>
+								<td data-label="Returns"><code>Sprite</code></td>
+								<td data-label="Behaviour">
+									Renders <code>target</code>'s enabled <code>MeshRenderer</code>s into an alpha-cropped
+									square mipmapped <code>Sprite</code> (100 PPU, centre pivot). Defaults:
+									<code>viewDir = (-0.48, 0.36, 0.80)</code>, <code>ambientLight = (0.20, 0.21, 0.24)</code>.
+									<code>materialOverride</code> swaps materials during the render without mutating the prefab.
+									Set <code>trackForReset: true</code> to dispose on <code>Reset()</code>. Returns
+									<code>null</code> when headless or on failure.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>AssignRenderedThumbnail(Thing prefab, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.04f, int renderSize = 512, bool softShadows = true, Color? ambientLight = null, Thing fallbackSource = null)</code></td>
+								<td data-label="Returns"><code>Sprite</code></td>
+								<td data-label="Behaviour">
+									Renders a tracked sprite named <code>$"{prefab.PrefabName}_Thumb"</code> (default
+									512&times;512, <code>softShadows: true</code>,
+									<code>ambientLight: (0.14, 0.14, 0.16)</code>), assigns it to
+									<code>prefab.Thumbnail</code> and <code>prefab.Thumbnails</code> (falling back to
+									<code>fallbackSource.Thumbnail</code> if rendering returns <code>null</code>), tracks
+									<code>prefab</code> for <code>SyncAllInputPrefabsThumbnails()</code>, and immediately
+									calls <code>PrefabRegistryHelper.SyncInputPrefabsThumbnail(prefab)</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>SyncAllInputPrefabsThumbnails()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Re-applies rendered sprites for every prefab registered via
+									<code>AssignRenderedThumbnail</code> once <code>InputPrefabs.PrefabReferences</code>
+									has been populated.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Reset()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Destroys sprites and textures tracked via <code>trackForReset: true</code> or
+									<code>AssignRenderedThumbnail</code> and clears the tracked prefab list. Call in a
+									<code>Prefab.Clear</code> postfix.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<div class="callout callout-warn">
+					<span class="callout-title">Memory ownership: <code>trackForReset</code> and <code>Reset()</code></span>
+					<p>
+						<code>RenderSprite</code> defaults to <code>trackForReset: false</code> for caller-managed
+						caches. For standard prefab icons, pass <code>trackForReset: true</code> (or use
+						<code>AssignRenderedThumbnail</code>) and call <code>PrefabThumbnailRenderer.Reset()</code> in a
+						<code>Prefab.Clear</code> postfix.
+					</p>
+				</div>
+
+				<h3>Example: base thumbnail and painted swatch icon</h3>
+<pre><code class="language-csharp">PrefabThumbnailRenderer.AssignRenderedThumbnail(
+	myToolPrefab,
+	viewDir: new Vector3(-0.55f, 0.30f, 0.78f),
+	renderSize: 512
+);
+
+Sprite paintedIcon = PrefabThumbnailRenderer.RenderSprite(
+	myToolPrefab,
+	renderSize: 256,
+	spriteName: $"{myToolPrefab.PrefabName}_Swatch_{swatchIndex}",
+	trackForReset: true,
+	materialOverride: originalMat =&gt; originalMat == bodyBaseMat ? paintedBodyMat : originalMat
+);
+
+[HarmonyPatch(typeof(Prefab), nameof(Prefab.Clear))]
+[HarmonyPostfix]
+private static void OnPrefabClear() =&gt; PrefabCloneHelper.Reset();</code></pre>
+			</section>
+		</div>
+	</main>
+
+	<footer class="site-footer">
+		<div class="footer-inner">
+			<p>Stationeers Prefab Kit &middot; Namespace <code>Stationeers.PrefabKit</code> &middot; MIT Licence</p>
+		</div>
+	</footer>
+	<script defer src="./search-index.js"></script>
+	<script defer src="./search.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-core.min.js" data-manual></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-clike.min.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-csharp.min.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-markup.min.js"></script>
+	<script>
+		document.addEventListener("DOMContentLoaded", function () {
+			if (!window.Prism) {
+				return;
+			}
+			document.querySelectorAll("td:first-child > code").forEach(function (el) {
+				if (!el.querySelector("a") && !el.className) {
+					el.className = "language-csharp";
+				}
+			});
+			Prism.highlightAll();
+		});
+	</script>
+</body>
+</html>

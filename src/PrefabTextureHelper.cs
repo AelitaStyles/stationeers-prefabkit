@@ -51,7 +51,7 @@ public static partial class PrefabTextureHelper {
 		int newH = Mathf.Max(1, Mathf.RoundToInt(source.height * scale));
 		Texture2D resized = BlitToReadable(source, newW, newH, mipChain);
 
-		if (destroySource) {
+		if (destroySource && resized != null) {
 			Object.Destroy(source);
 		}
 		return resized;
@@ -98,44 +98,61 @@ public static partial class PrefabTextureHelper {
 		Dictionary<Texture, Texture2D> textureMap = new();
 
 		foreach (MeshRenderer renderer in root.GetComponentsInChildren<MeshRenderer>(true)) {
-			if (renderer == null) continue;
-			Material[] shared = renderer.sharedMaterials;
-			if (shared == null || shared.Length == 0) continue;
+			RecolourRendererMaterials(renderer, targetHue, materialMap, textureMap);
+		}
+	}
 
-			Material[] cloned = new Material[shared.Length];
-			bool changed = false;
+	private static void RecolourRendererMaterials(
+		MeshRenderer renderer,
+		float targetHue,
+		Dictionary<Material, Material> materialMap,
+		Dictionary<Texture, Texture2D> textureMap
+	) {
+		if (renderer == null) return;
+		Material[] shared = renderer.sharedMaterials;
+		if (shared == null || shared.Length == 0) return;
 
-			for (int i = 0; i < shared.Length; i++) {
-				Material mat = shared[i];
-				if (mat == null || !mat.HasProperty("_MainTex") || mat.mainTexture == null) {
-					cloned[i] = mat;
-					continue;
-				}
+		Material[] cloned = new Material[shared.Length];
+		bool changed = false;
 
-				if (!materialMap.TryGetValue(mat, out Material copy)) {
-					if (!textureMap.TryGetValue(mat.mainTexture, out Texture2D remapped)) {
-						remapped = RemapPcbAccentTexture(mat.mainTexture, targetHue);
-						textureMap[mat.mainTexture] = remapped;
-					}
-					if (remapped != null) {
-						copy = new Material(mat) { mainTexture = remapped };
-						_createdMaterials.Add(copy);
-					}
-					materialMap[mat] = copy;
-				}
-
-				if (copy != null) {
-					cloned[i] = copy;
-					changed = true;
-				} else {
-					cloned[i] = mat;
-				}
-			}
-
-			if (changed) {
-				renderer.sharedMaterials = cloned;
+		for (int i = 0; i < shared.Length; i++) {
+			Material copy = GetOrCreateRecolouredMaterial(shared[i], targetHue, materialMap, textureMap);
+			if (copy != null) {
+				cloned[i] = copy;
+				changed = true;
+			} else {
+				cloned[i] = shared[i];
 			}
 		}
+
+		if (changed) {
+			renderer.sharedMaterials = cloned;
+		}
+	}
+
+	private static Material GetOrCreateRecolouredMaterial(
+		Material mat,
+		float targetHue,
+		Dictionary<Material, Material> materialMap,
+		Dictionary<Texture, Texture2D> textureMap
+	) {
+		if (mat == null || !mat.HasProperty("_MainTex") || mat.mainTexture == null) {
+			return null;
+		}
+		if (materialMap.TryGetValue(mat, out Material copy)) {
+			return copy;
+		}
+
+		if (!textureMap.TryGetValue(mat.mainTexture, out Texture2D remapped)) {
+			remapped = RemapPcbAccentTexture(mat.mainTexture, targetHue);
+			textureMap[mat.mainTexture] = remapped;
+		}
+		if (remapped != null) {
+			copy = new Material(mat) { mainTexture = remapped };
+			_createdMaterials.Add(copy);
+		}
+		materialMap[mat] = copy;
+		return copy;
 	}
 
 	/// <summary>
@@ -240,17 +257,7 @@ public static partial class PrefabTextureHelper {
 			if (readable == null) return null;
 
 			Color32[] pixels = readable.GetPixels32();
-			for (int i = 0; i < pixels.Length; i++) {
-				Color c = pixels[i];
-				Color.RGBToHSV(c, out float h, out float s, out float v);
-				// Shift only green/cyan/blue solder-mask pixels; leave gold contacts, dark ICs, and pins untouched.
-				if (h > 0.20f && h < 0.72f && s > 0.22f && v > 0.08f) {
-					float boostedV = Mathf.Clamp(v * 1.85f, 0.52f, 0.88f);
-					Color shifted = Color.HSVToRGB(targetHue, Mathf.Clamp(s, 0.80f, 0.92f), boostedV);
-					shifted.a = c.a;
-					pixels[i] = shifted;
-				}
-			}
+			ShiftPcbAccentPixels(pixels, targetHue);
 
 			readable.SetPixels32(pixels);
 			readable.Apply(updateMipmaps: true, makeNoLongerReadable: true);
@@ -261,6 +268,20 @@ public static partial class PrefabTextureHelper {
 				Object.DestroyImmediate(readable);
 			}
 			return null;
+		}
+	}
+
+	private static void ShiftPcbAccentPixels(Color32[] pixels, float targetHue) {
+		for (int i = 0; i < pixels.Length; i++) {
+			Color c = pixels[i];
+			Color.RGBToHSV(c, out float h, out float s, out float v);
+			// Shift only green/cyan/blue solder-mask pixels; leave gold contacts, dark ICs, and pins untouched.
+			if (h > 0.20f && h < 0.72f && s > 0.22f && v > 0.08f) {
+				float boostedV = Mathf.Clamp(v * 1.85f, 0.52f, 0.88f);
+				Color shifted = Color.HSVToRGB(targetHue, Mathf.Clamp(s, 0.80f, 0.92f), boostedV);
+				shifted.a = c.a;
+				pixels[i] = shifted;
+			}
 		}
 	}
 }

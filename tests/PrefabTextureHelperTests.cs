@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Aelita Styles
 // SPDX-License-Identifier: MIT
 
+using System;
 using Assets.Scripts.Objects;
 using UnityEngine;
 using Xunit;
@@ -79,7 +80,8 @@ public sealed class PrefabTextureHelperTests {
 
 	[Fact]
 	public void ApplyCoverTiling_NullMaterial_DoesNotThrow() {
-		PrefabTextureHelper.ApplyCoverTiling(null, new Texture { width = 64, height = 64 }, 1f);
+		Exception ex = Record.Exception(() => PrefabTextureHelper.ApplyCoverTiling(null, new Texture { width = 64, height = 64 }, 1f));
+		Assert.Null(ex);
 	}
 
 	[Fact]

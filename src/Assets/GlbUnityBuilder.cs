@@ -35,61 +35,84 @@ internal static class GlbUnityBuilder {
 		Material[] materials = BuildMaterials(scene, textures, trackedObjects);
 		Mesh[] meshes = BuildMeshes(scene, rootName, trackedObjects);
 
-		GameObject root = new(string.IsNullOrEmpty(rootName) ? "GlbModel" : rootName);
-		root.hideFlags = HideFlags.HideAndDontSave;
+		GameObject root = new(string.IsNullOrEmpty(rootName) ? "GlbModel" : rootName) {
+			hideFlags = HideFlags.HideAndDontSave
+		};
 		if (templateHost != null) {
 			root.transform.SetParent(templateHost, false);
 		}
 		trackedObjects?.Add(root);
 
 		if (scene.Nodes.Count == 0) {
-			// Scene without explicit nodes: attach meshes directly under root.
-			for (int i = 0; i < meshes.Length; i++) {
-				if (meshes[i] == null) continue;
-				GameObject child = new(meshes[i].name);
-				child.transform.SetParent(root.transform, false);
-				AttachMeshComponents(child, scene.Meshes[i], meshes[i], materials);
-			}
+			AttachMeshesDirectly(scene, meshes, materials, root.transform);
 			return root;
 		}
 
+		GameObject[] nodeObjects = CreateNodeObjects(scene, meshes, materials);
+		bool[] parented = WireNodeHierarchy(scene, nodeObjects, root.transform);
+		ApplyNodeTransformsAndPruneOrphans(scene, nodeObjects, parented);
+
+		return root;
+	}
+
+	private static void AttachMeshesDirectly(GlbSceneData scene, Mesh[] meshes, Material[] materials, Transform parent) {
+		// Scene without explicit nodes: attach meshes directly under root.
+		for (int i = 0; i < meshes.Length; i++) {
+			if (meshes[i] == null) continue;
+			GameObject child = new(meshes[i].name);
+			child.transform.SetParent(parent, false);
+			AttachMeshComponents(child, scene.Meshes[i], meshes[i], materials);
+		}
+	}
+
+	private static GameObject[] CreateNodeObjects(GlbSceneData scene, Mesh[] meshes, Material[] materials) {
 		GameObject[] nodeObjects = new GameObject[scene.Nodes.Count];
 		for (int i = 0; i < scene.Nodes.Count; i++) {
 			GlbNodeData node = scene.Nodes[i];
-			GameObject go = new(string.IsNullOrEmpty(node.Name) ? $"Node_{i}" : node.Name);
+			GameObject go = new(string.IsNullOrEmpty(node.Name) ? $"Node_{i}" : node.Name) {
+				hideFlags = HideFlags.HideAndDontSave
+			};
 			if (node.MeshIndex >= 0 && node.MeshIndex < meshes.Length && meshes[node.MeshIndex] != null) {
 				AttachMeshComponents(go, scene.Meshes[node.MeshIndex], meshes[node.MeshIndex], materials);
 			}
 			nodeObjects[i] = go;
 		}
+		return nodeObjects;
+	}
 
+	private static bool[] WireNodeHierarchy(GlbSceneData scene, GameObject[] nodeObjects, Transform rootTransform) {
+		bool[] parented = new bool[scene.Nodes.Count];
 		for (int i = 0; i < scene.Nodes.Count; i++) {
-			GlbNodeData node = scene.Nodes[i];
-			for (int c = 0; c < node.Children.Count; c++) {
-				int childIdx = node.Children[c];
-				if (childIdx >= 0 && childIdx < nodeObjects.Length) {
-					nodeObjects[childIdx].transform.SetParent(nodeObjects[i].transform, false);
-				}
+			ParentChildNodes(scene.Nodes[i].Children, nodeObjects, nodeObjects[i].transform, parented);
+		}
+		ParentChildNodes(scene.RootNodes, nodeObjects, rootTransform, parented);
+		return parented;
+	}
+
+	private static void ParentChildNodes(List<int> childIndices, GameObject[] nodeObjects, Transform parent, bool[] parented) {
+		for (int c = 0; c < childIndices.Count; c++) {
+			int idx = childIndices[c];
+			if (idx >= 0 && idx < nodeObjects.Length) {
+				nodeObjects[idx].transform.SetParent(parent, false);
+				parented[idx] = true;
 			}
 		}
+	}
 
-		for (int r = 0; r < scene.RootNodes.Count; r++) {
-			int rootIdx = scene.RootNodes[r];
-			if (rootIdx >= 0 && rootIdx < nodeObjects.Length) {
-				nodeObjects[rootIdx].transform.SetParent(root.transform, false);
-			}
-		}
-
-		// Apply local TRS transforms after parenting so localPosition/Rotation/Scale are exact.
+	private static void ApplyNodeTransformsAndPruneOrphans(GlbSceneData scene, GameObject[] nodeObjects, bool[] parented) {
+		// Apply local TRS transforms after parenting so localPosition/Rotation/Scale are exact,
+		// and destroy any orphan nodes not referenced by the active scene to prevent leaks.
 		for (int i = 0; i < scene.Nodes.Count; i++) {
+			if (!parented[i]) {
+				Object.Destroy(nodeObjects[i]);
+				continue;
+			}
 			GlbNodeData node = scene.Nodes[i];
 			Transform t = nodeObjects[i].transform;
 			t.localPosition = new Vector3(node.LocalPosition.X, node.LocalPosition.Y, node.LocalPosition.Z);
 			t.localRotation = new Quaternion(node.LocalRotation.X, node.LocalRotation.Y, node.LocalRotation.Z, node.LocalRotation.W);
 			t.localScale = new Vector3(node.LocalScale.X, node.LocalScale.Y, node.LocalScale.Z);
 		}
-
-		return root;
 	}
 
 	private static Texture2D[] BuildTextures(GlbSceneData scene, string rootName, List<Object> trackedObjects) {
@@ -117,111 +140,139 @@ internal static class GlbUnityBuilder {
 	}
 
 	private static Material[] BuildMaterials(GlbSceneData scene, Texture2D[] textures, List<Object> trackedObjects) {
-		Shader standard = Shader.Find("Standard");
 		Material[] materials = new Material[scene.Materials.Count];
+		Shader baseShader = Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
+		if (baseShader == null) {
+			return materials;
+		}
+
 		for (int i = 0; i < scene.Materials.Count; i++) {
-			GlbMaterialData src = scene.Materials[i];
-			Material mat = standard != null ? new Material(standard) : new Material(Shader.Find("Sprites/Default"));
-			mat.name = string.IsNullOrEmpty(src.Name) ? $"Material_{i}" : src.Name;
-			mat.hideFlags = HideFlags.HideAndDontSave;
-			mat.color = new Color(src.BaseColor.X, src.BaseColor.Y, src.BaseColor.Z, src.BaseColor.W);
-			if (mat.HasProperty(MetallicId)) {
-				mat.SetFloat(MetallicId, src.Metallic);
-			}
-			if (mat.HasProperty(GlossinessId)) {
-				mat.SetFloat(GlossinessId, Mathf.Clamp01(1f - src.Roughness));
-			}
-			if (src.BaseColorImageIndex >= 0 && src.BaseColorImageIndex < textures.Length && textures[src.BaseColorImageIndex] != null) {
-				mat.mainTexture = textures[src.BaseColorImageIndex];
-			}
+			Material mat = BuildSingleMaterial(i, scene.Materials[i], baseShader, textures);
 			materials[i] = mat;
 			trackedObjects?.Add(mat);
 		}
 		return materials;
 	}
 
+	private static Material BuildSingleMaterial(int index, GlbMaterialData src, Shader baseShader, Texture2D[] textures) {
+		Material mat = new(baseShader) {
+			name = string.IsNullOrEmpty(src.Name) ? $"Material_{index}" : src.Name,
+			hideFlags = HideFlags.HideAndDontSave,
+			color = new Color(src.BaseColor.X, src.BaseColor.Y, src.BaseColor.Z, src.BaseColor.W)
+		};
+		if (mat.HasProperty(MetallicId)) {
+			mat.SetFloat(MetallicId, src.Metallic);
+		}
+		if (mat.HasProperty(GlossinessId)) {
+			mat.SetFloat(GlossinessId, Mathf.Clamp01(1f - src.Roughness));
+		}
+		if (src.BaseColorImageIndex >= 0 && src.BaseColorImageIndex < textures.Length && textures[src.BaseColorImageIndex] != null) {
+			mat.mainTexture = textures[src.BaseColorImageIndex];
+		}
+		return mat;
+	}
+
 	private static Mesh[] BuildMeshes(GlbSceneData scene, string rootName, List<Object> trackedObjects) {
 		Mesh[] meshes = new Mesh[scene.Meshes.Count];
 		for (int i = 0; i < scene.Meshes.Count; i++) {
-			GlbMeshData src = scene.Meshes[i];
-			if (src.Positions == null || src.Positions.Length == 0 || src.Submeshes.Count == 0) {
-				continue;
+			Mesh mesh = BuildSingleMesh(i, scene.Meshes[i], rootName);
+			if (mesh != null) {
+				meshes[i] = mesh;
+				trackedObjects?.Add(mesh);
 			}
-
-			Mesh mesh = new() {
-				name = string.IsNullOrEmpty(src.Name) ? $"{rootName}_Mesh_{i}" : src.Name,
-				hideFlags = HideFlags.HideAndDontSave
-			};
-			if (src.Positions.Length > 65535) {
-				mesh.indexFormat = IndexFormat.UInt32;
-			}
-
-			Vector3[] verts = new Vector3[src.Positions.Length];
-			for (int v = 0; v < verts.Length; v++) {
-				GlbVec3 p = src.Positions[v];
-				verts[v] = new Vector3(p.X, p.Y, p.Z);
-			}
-			mesh.vertices = verts;
-
-			if (src.Normals != null && src.Normals.Length == verts.Length) {
-				Vector3[] norms = new Vector3[verts.Length];
-				for (int v = 0; v < norms.Length; v++) {
-					GlbVec3 n = src.Normals[v];
-					norms[v] = new Vector3(n.X, n.Y, n.Z);
-				}
-				mesh.normals = norms;
-			}
-
-			if (src.Tangents != null && src.Tangents.Length == verts.Length) {
-				Vector4[] tans = new Vector4[verts.Length];
-				for (int v = 0; v < tans.Length; v++) {
-					GlbVec4 t = src.Tangents[v];
-					tans[v] = new Vector4(t.X, t.Y, t.Z, t.W);
-				}
-				mesh.tangents = tans;
-			}
-
-			if (src.Uv0 != null && src.Uv0.Length == verts.Length) {
-				Vector2[] uv0 = new Vector2[verts.Length];
-				for (int v = 0; v < uv0.Length; v++) {
-					GlbVec2 uv = src.Uv0[v];
-					uv0[v] = new Vector2(uv.X, uv.Y);
-				}
-				mesh.uv = uv0;
-			}
-
-			if (src.Uv1 != null && src.Uv1.Length == verts.Length) {
-				Vector2[] uv1 = new Vector2[verts.Length];
-				for (int v = 0; v < uv1.Length; v++) {
-					GlbVec2 uv = src.Uv1[v];
-					uv1[v] = new Vector2(uv.X, uv.Y);
-				}
-				mesh.uv2 = uv1;
-			}
-
-			if (src.Colors != null && src.Colors.Length == verts.Length) {
-				Color[] cols = new Color[verts.Length];
-				for (int v = 0; v < cols.Length; v++) {
-					GlbVec4 c = src.Colors[v];
-					cols[v] = new Color(c.X, c.Y, c.Z, c.W);
-				}
-				mesh.colors = cols;
-			}
-
-			mesh.subMeshCount = src.Submeshes.Count;
-			for (int s = 0; s < src.Submeshes.Count; s++) {
-				mesh.SetTriangles(src.Submeshes[s].Indices, s, calculateBounds: false);
-			}
-
-			if (src.Normals == null || src.Normals.Length != verts.Length) {
-				mesh.RecalculateNormals();
-			}
-			mesh.RecalculateBounds();
-
-			meshes[i] = mesh;
-			trackedObjects?.Add(mesh);
 		}
 		return meshes;
+	}
+
+	private static Mesh BuildSingleMesh(int index, GlbMeshData src, string rootName) {
+		if (src.Positions == null || src.Positions.Length == 0 || src.Submeshes.Count == 0) {
+			return null;
+		}
+
+		int vertCount = src.Positions.Length;
+		Mesh mesh = new() {
+			name = string.IsNullOrEmpty(src.Name) ? $"{rootName}_Mesh_{index}" : src.Name,
+			hideFlags = HideFlags.HideAndDontSave
+		};
+		if (vertCount > 65535) {
+			mesh.indexFormat = IndexFormat.UInt32;
+		}
+
+		mesh.vertices = ToVector3Array(src.Positions);
+		ApplyOptionalMeshBuffers(mesh, src, vertCount);
+
+		mesh.subMeshCount = src.Submeshes.Count;
+		for (int s = 0; s < src.Submeshes.Count; s++) {
+			mesh.SetTriangles(src.Submeshes[s].Indices, s, calculateBounds: false);
+		}
+
+		if (src.Normals == null || src.Normals.Length != vertCount) {
+			mesh.RecalculateNormals();
+		}
+		mesh.RecalculateBounds();
+		return mesh;
+	}
+
+	private static void ApplyOptionalMeshBuffers(Mesh mesh, GlbMeshData src, int vertCount) {
+		ApplyOptionalGeometryBuffers(mesh, src, vertCount);
+		ApplyOptionalSurfaceBuffers(mesh, src, vertCount);
+	}
+
+	private static void ApplyOptionalGeometryBuffers(Mesh mesh, GlbMeshData src, int vertCount) {
+		if (src.Normals != null && src.Normals.Length == vertCount) {
+			mesh.normals = ToVector3Array(src.Normals);
+		}
+		if (src.Tangents != null && src.Tangents.Length == vertCount) {
+			mesh.tangents = ToVector4Array(src.Tangents);
+		}
+	}
+
+	private static void ApplyOptionalSurfaceBuffers(Mesh mesh, GlbMeshData src, int vertCount) {
+		if (src.Uv0 != null && src.Uv0.Length == vertCount) {
+			mesh.uv = ToVector2Array(src.Uv0);
+		}
+		if (src.Uv1 != null && src.Uv1.Length == vertCount) {
+			mesh.uv2 = ToVector2Array(src.Uv1);
+		}
+		if (src.Colors != null && src.Colors.Length == vertCount) {
+			mesh.colors = ToColorArray(src.Colors);
+		}
+	}
+
+	private static Vector3[] ToVector3Array(GlbVec3[] src) {
+		Vector3[] result = new Vector3[src.Length];
+		for (int i = 0; i < src.Length; i++) {
+			GlbVec3 v = src[i];
+			result[i] = new Vector3(v.X, v.Y, v.Z);
+		}
+		return result;
+	}
+
+	private static Vector4[] ToVector4Array(GlbVec4[] src) {
+		Vector4[] result = new Vector4[src.Length];
+		for (int i = 0; i < src.Length; i++) {
+			GlbVec4 v = src[i];
+			result[i] = new Vector4(v.X, v.Y, v.Z, v.W);
+		}
+		return result;
+	}
+
+	private static Vector2[] ToVector2Array(GlbVec2[] src) {
+		Vector2[] result = new Vector2[src.Length];
+		for (int i = 0; i < src.Length; i++) {
+			GlbVec2 v = src[i];
+			result[i] = new Vector2(v.X, v.Y);
+		}
+		return result;
+	}
+
+	private static Color[] ToColorArray(GlbVec4[] src) {
+		Color[] result = new Color[src.Length];
+		for (int i = 0; i < src.Length; i++) {
+			GlbVec4 v = src[i];
+			result[i] = new Color(v.X, v.Y, v.Z, v.W);
+		}
+		return result;
 	}
 
 	private static void AttachMeshComponents(

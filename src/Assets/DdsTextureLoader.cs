@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 using System;
-using System.IO;
-using System.IO.Compression;
 using UnityEngine;
 
 namespace Stationeers.PrefabKit;
@@ -35,56 +33,21 @@ internal static class DdsTextureLoader {
 			throw new FormatException("DDS data is empty.");
 		}
 
-		byte[] bytes = IsGzip(rawBytes) ? Gunzip(rawBytes) : rawBytes;
-		if (bytes.Length < HeaderSize) {
-			throw new FormatException($"DDS data is too short ({bytes.Length} bytes).");
-		}
+		byte[] bytes = BinaryAssetUtils.IsGzip(rawBytes) ? BinaryAssetUtils.Gunzip(rawBytes) : rawBytes;
+		ValidateHeader(bytes);
 
-		uint magic = ReadUInt32(bytes, 0);
-		if (magic != DdsMagic) {
-			throw new FormatException($"Invalid DDS magic 0x{magic:X8}.");
-		}
-
-		uint dwSize = ReadUInt32(bytes, 4);
-		if (dwSize != 124) {
-			throw new FormatException($"Unexpected DDS header size {dwSize} (expected 124).");
-		}
-
-		int height = (int)ReadUInt32(bytes, 12);
-		int width = (int)ReadUInt32(bytes, 16);
-		int mipCount = Math.Max(1, (int)ReadUInt32(bytes, 28));
-		uint fourCc = ReadUInt32(bytes, 84);
-
-		TextureFormat format;
-		int blockBytes;
-		if (fourCc == FourCcDxt1) {
-			format = TextureFormat.DXT1;
-			blockBytes = 8;
-		} else if (fourCc == FourCcDxt5) {
-			format = TextureFormat.DXT5;
-			blockBytes = 16;
-		} else {
-			throw new FormatException($"Unsupported DDS FourCC 0x{fourCc:X8} (only DXT1 and DXT5 are supported).");
-		}
-
+		int height = (int)BinaryAssetUtils.ReadUInt32(bytes, 12);
+		int width = (int)BinaryAssetUtils.ReadUInt32(bytes, 16);
 		if (width <= 0 || height <= 0) {
 			throw new FormatException($"Invalid DDS dimensions {width}x{height}.");
 		}
 
-		int expectedBytes = ComputeMipChainBytes(width, height, mipCount, blockBytes);
-		int availableBytes = bytes.Length - HeaderSize;
-		if (availableBytes < expectedBytes) {
-			// Fall back to base level only if mipCount header was set without mip payloads.
-			int baseBytes = ComputeMipChainBytes(width, height, 1, blockBytes);
-			if (availableBytes < baseBytes) {
-				throw new FormatException($"DDS payload truncated ({availableBytes} bytes, expected at least {baseBytes}).");
-			}
-			mipCount = 1;
-			expectedBytes = baseBytes;
-		}
+		int mipCount = Math.Max(1, (int)BinaryAssetUtils.ReadUInt32(bytes, 28));
+		ResolveFourCc(BinaryAssetUtils.ReadUInt32(bytes, 84), out TextureFormat format, out int blockBytes);
 
-		byte[] payload = new byte[expectedBytes];
-		Buffer.BlockCopy(bytes, HeaderSize, payload, 0, expectedBytes);
+		int payloadSize = ResolvePayloadSize(width, height, blockBytes, bytes.Length - HeaderSize, ref mipCount);
+		byte[] payload = new byte[payloadSize];
+		Buffer.BlockCopy(bytes, HeaderSize, payload, 0, payloadSize);
 
 		return new DdsTextureData {
 			Width = width,
@@ -93,6 +56,55 @@ internal static class DdsTextureLoader {
 			Format = format,
 			Payload = payload
 		};
+	}
+
+	private static void ValidateHeader(byte[] bytes) {
+		if (bytes.Length < HeaderSize) {
+			throw new FormatException($"DDS data is too short ({bytes.Length} bytes).");
+		}
+
+		uint magic = BinaryAssetUtils.ReadUInt32(bytes, 0);
+		if (magic != DdsMagic) {
+			throw new FormatException($"Invalid DDS magic 0x{magic:X8}.");
+		}
+
+		uint dwSize = BinaryAssetUtils.ReadUInt32(bytes, 4);
+		if (dwSize != 124) {
+			throw new FormatException($"Unexpected DDS header size {dwSize} (expected 124).");
+		}
+	}
+
+	private static void ResolveFourCc(uint fourCc, out TextureFormat format, out int blockBytes) {
+		if (fourCc == FourCcDxt1) {
+			format = TextureFormat.DXT1;
+			blockBytes = 8;
+			return;
+		}
+		if (fourCc == FourCcDxt5) {
+			format = TextureFormat.DXT5;
+			blockBytes = 16;
+			return;
+		}
+		throw new FormatException($"Unsupported DDS FourCC 0x{fourCc:X8} (only DXT1 and DXT5 are supported).");
+	}
+
+	private static int ResolvePayloadSize(int width, int height, int blockBytes, long availableBytes, ref int mipCount) {
+		long expectedBytes = ComputeMipChainBytes(width, height, mipCount, blockBytes);
+		if (availableBytes < expectedBytes) {
+			// Fall back to base level only if mipCount header was set without mip payloads.
+			long baseBytes = ComputeMipChainBytes(width, height, 1, blockBytes);
+			if (availableBytes < baseBytes) {
+				throw new FormatException($"DDS payload truncated ({availableBytes} bytes, expected at least {baseBytes}).");
+			}
+			mipCount = 1;
+			expectedBytes = baseBytes;
+		}
+
+		if (expectedBytes > int.MaxValue) {
+			throw new FormatException($"DDS payload size ({expectedBytes} bytes) exceeds supported limit.");
+		}
+
+		return (int)expectedBytes;
 	}
 
 	/// <summary>
@@ -113,32 +125,19 @@ internal static class DdsTextureLoader {
 		return tex;
 	}
 
-	private static int ComputeMipChainBytes(int width, int height, int mipCount, int blockBytes) {
-		int total = 0;
-		int w = width;
-		int h = height;
+	/// <summary>Computes the total byte size of a DXT mipmap chain using 64-bit arithmetic to avoid overflow.</summary>
+	private static long ComputeMipChainBytes(int width, int height, int mipCount, int blockBytes) {
+		long total = 0;
+		long w = width;
+		long h = height;
 		for (int i = 0; i < mipCount; i++) {
-			int bw = Math.Max(1, (w + 3) / 4);
-			int bh = Math.Max(1, (h + 3) / 4);
+			long bw = Math.Max(1L, (w + 3L) / 4L);
+			long bh = Math.Max(1L, (h + 3L) / 4L);
 			total += bw * bh * blockBytes;
 			if (w == 1 && h == 1) break;
-			w = Math.Max(1, w / 2);
-			h = Math.Max(1, h / 2);
+			w = Math.Max(1L, w / 2L);
+			h = Math.Max(1L, h / 2L);
 		}
 		return total;
 	}
-
-	private static bool IsGzip(byte[] data) =>
-		data.Length >= 2 && data[0] == 0x1F && data[1] == 0x8B;
-
-	private static byte[] Gunzip(byte[] compressed) {
-		using MemoryStream input = new(compressed);
-		using GZipStream gz = new(input, CompressionMode.Decompress);
-		using MemoryStream output = new();
-		gz.CopyTo(output);
-		return output.ToArray();
-	}
-
-	private static uint ReadUInt32(byte[] data, int offset) =>
-		(uint)(data[offset] | (data[offset + 1] << 8) | (data[offset + 2] << 16) | (data[offset + 3] << 24));
 }

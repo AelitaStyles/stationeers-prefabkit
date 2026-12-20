@@ -67,61 +67,64 @@ internal static class MinimalJson {
 			_pos++; // '{'
 			Dictionary<string, object> dict = new(StringComparer.Ordinal);
 			SkipWhitespace();
-			if (_pos < _s.Length && _s[_pos] == '}') {
-				_pos++;
+			if (TryConsume('}')) {
 				return dict;
 			}
 
 			while (true) {
+				ReadObjectProperty(dict);
 				SkipWhitespace();
-				if (_pos >= _s.Length || _s[_pos] != '"') {
-					throw new FormatException($"Expected string key at position {_pos}.");
-				}
-				string key = ReadString();
-				SkipWhitespace();
-				if (_pos >= _s.Length || _s[_pos] != ':') {
-					throw new FormatException($"Expected ':' after key '{key}' at position {_pos}.");
-				}
-				_pos++;
-				dict[key] = ReadValue();
-				SkipWhitespace();
-				if (_pos >= _s.Length) {
-					throw new FormatException("Unterminated JSON object.");
-				}
-				if (_s[_pos] == '}') {
-					_pos++;
+				if (TryConsume('}')) {
 					return dict;
 				}
-				if (_s[_pos] != ',') {
-					throw new FormatException($"Expected ',' or '}}' at position {_pos}.");
-				}
-				_pos++;
+				ExpectChar(',', "or '}'");
 			}
+		}
+
+		private void ReadObjectProperty(Dictionary<string, object> dict) {
+			SkipWhitespace();
+			if (_pos >= _s.Length || _s[_pos] != '"') {
+				throw new FormatException($"Expected string key at position {_pos}.");
+			}
+			string key = ReadString();
+			SkipWhitespace();
+			ExpectChar(':', $"after key '{key}'");
+			dict[key] = ReadValue();
+		}
+
+		private bool TryConsume(char expected) {
+			if (_pos < _s.Length && _s[_pos] == expected) {
+				_pos++;
+				return true;
+			}
+			return false;
+		}
+
+		private void ExpectChar(char expected, string context) {
+			if (_pos >= _s.Length) {
+				throw new FormatException("Unterminated JSON container.");
+			}
+			if (_s[_pos] != expected) {
+				throw new FormatException($"Expected '{expected}' {context} at position {_pos}.");
+			}
+			_pos++;
 		}
 
 		private List<object> ReadArray() {
 			_pos++; // '['
 			List<object> list = new();
 			SkipWhitespace();
-			if (_pos < _s.Length && _s[_pos] == ']') {
-				_pos++;
+			if (TryConsume(']')) {
 				return list;
 			}
 
 			while (true) {
 				list.Add(ReadValue());
 				SkipWhitespace();
-				if (_pos >= _s.Length) {
-					throw new FormatException("Unterminated JSON array.");
-				}
-				if (_s[_pos] == ']') {
-					_pos++;
+				if (TryConsume(']')) {
 					return list;
 				}
-				if (_s[_pos] != ',') {
-					throw new FormatException($"Expected ',' or ']' at position {_pos}.");
-				}
-				_pos++;
+				ExpectChar(',', "or ']'");
 			}
 		}
 
@@ -133,53 +136,66 @@ internal static class MinimalJson {
 				if (c == '"') {
 					return sb.ToString();
 				}
-				if (c == '\\') {
-					if (_pos >= _s.Length) {
-						throw new FormatException("Unterminated escape sequence in JSON string.");
-					}
-					char esc = _s[_pos++];
-					switch (esc) {
-						case '"': sb.Append('"'); break;
-						case '\\': sb.Append('\\'); break;
-						case '/': sb.Append('/'); break;
-						case 'b': sb.Append('\b'); break;
-						case 'f': sb.Append('\f'); break;
-						case 'n': sb.Append('\n'); break;
-						case 'r': sb.Append('\r'); break;
-						case 't': sb.Append('\t'); break;
-						case 'u':
-							if (_pos + 4 > _s.Length) {
-								throw new FormatException("Incomplete \\u escape in JSON string.");
-							}
-							int code = int.Parse(_s.Substring(_pos, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-							sb.Append((char)code);
-							_pos += 4;
-							break;
-						default:
-							throw new FormatException($"Unknown escape '\\{esc}' at position {_pos - 1}.");
-					}
-				} else {
-					sb.Append(c);
-				}
+				sb.Append(c == '\\' ? ReadEscapeChar() : c);
 			}
 			throw new FormatException("Unterminated JSON string.");
 		}
 
+		private char ReadEscapeChar() {
+			if (_pos >= _s.Length) {
+				throw new FormatException("Unterminated escape sequence in JSON string.");
+			}
+			char esc = _s[_pos++];
+			return esc switch {
+				'"' => '"',
+				'\\' => '\\',
+				'/' => '/',
+				'b' => '\b',
+				'f' => '\f',
+				'n' => '\n',
+				'r' => '\r',
+				't' => '\t',
+				'u' => ReadUnicodeEscape(),
+				_ => throw new FormatException($"Unknown escape '\\{esc}' at position {_pos - 1}.")
+			};
+		}
+
+		private char ReadUnicodeEscape() {
+			if (_pos + 4 > _s.Length) {
+				throw new FormatException("Incomplete \\u escape in JSON string.");
+			}
+			int code = int.Parse(_s.Substring(_pos, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+			_pos += 4;
+			return (char)code;
+		}
+
 		private double ReadNumber() {
 			int start = _pos;
-			if (_s[_pos] == '-') _pos++;
-			while (_pos < _s.Length && _s[_pos] >= '0' && _s[_pos] <= '9') _pos++;
-			if (_pos < _s.Length && _s[_pos] == '.') {
-				_pos++;
-				while (_pos < _s.Length && _s[_pos] >= '0' && _s[_pos] <= '9') _pos++;
+			TryConsume('-');
+			SkipDigits();
+			if (TryConsume('.')) {
+				SkipDigits();
 			}
-			if (_pos < _s.Length && (_s[_pos] == 'e' || _s[_pos] == 'E')) {
-				_pos++;
-				if (_pos < _s.Length && (_s[_pos] == '+' || _s[_pos] == '-')) _pos++;
-				while (_pos < _s.Length && _s[_pos] >= '0' && _s[_pos] <= '9') _pos++;
-			}
+			SkipExponent();
 			string slice = _s.Substring(start, _pos - start);
 			return double.Parse(slice, NumberStyles.Float, CultureInfo.InvariantCulture);
+		}
+
+		private void SkipDigits() {
+			while (_pos < _s.Length && _s[_pos] >= '0' && _s[_pos] <= '9') {
+				_pos++;
+			}
+		}
+
+		private void SkipExponent() {
+			if (_pos >= _s.Length || (_s[_pos] != 'e' && _s[_pos] != 'E')) {
+				return;
+			}
+			_pos++;
+			if (_pos < _s.Length && (_s[_pos] == '+' || _s[_pos] == '-')) {
+				_pos++;
+			}
+			SkipDigits();
 		}
 
 		private object ReadLiteral(string literal, object value) {

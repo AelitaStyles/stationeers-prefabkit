@@ -3,8 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.IO.Compression;
 using System.Text;
 
 namespace Stationeers.PrefabKit;
@@ -117,35 +115,67 @@ internal static class GlbDataParser {
 			throw new FormatException("GLB data is too short.");
 		}
 
-		byte[] glbBytes = IsGzip(rawBytes) ? Gunzip(rawBytes) : rawBytes;
+		byte[] glbBytes = BinaryAssetUtils.IsGzip(rawBytes) ? BinaryAssetUtils.Gunzip(rawBytes) : rawBytes;
+		uint totalLength = ValidateGlbHeader(glbBytes);
+		ReadGlbChunks(glbBytes, totalLength, out string jsonText, out byte[] binChunk, out int binOffset, out int binLength);
+
+		if (MinimalJson.Parse(jsonText) is not Dictionary<string, object> root) {
+			throw new FormatException("GLB JSON root is not an object.");
+		}
+
+		List<BufferView> bufferViews = ParseBufferViews(root);
+		List<Accessor> accessors = ParseAccessors(root);
+
+		GlbSceneData scene = new();
+		ParseImages(root, bufferViews, binChunk, binOffset, binLength, scene);
+		List<int> textureImages = ParseTextureImages(root);
+		ParseMaterials(root, textureImages, scene);
+		ParseMeshes(root, accessors, bufferViews, binChunk, binOffset, binLength, scene);
+		ParseNodesAndRoots(root, scene);
+
+		return scene;
+	}
+
+	private static uint ValidateGlbHeader(byte[] glbBytes) {
 		if (glbBytes.Length < 20) {
 			throw new FormatException("GLB data is too short.");
 		}
 
-		uint magic = ReadUInt32(glbBytes, 0);
+		uint magic = BinaryAssetUtils.ReadUInt32(glbBytes, 0);
 		if (magic != GlbMagic) {
 			throw new FormatException($"Invalid GLB magic 0x{magic:X8} (expected 0x{GlbMagic:X8}).");
 		}
 
-		uint version = ReadUInt32(glbBytes, 4);
+		uint version = BinaryAssetUtils.ReadUInt32(glbBytes, 4);
 		if (version != 2) {
 			throw new FormatException($"Unsupported GLB version {version} (expected 2).");
 		}
 
-		uint totalLength = ReadUInt32(glbBytes, 8);
+		uint totalLength = BinaryAssetUtils.ReadUInt32(glbBytes, 8);
 		if (totalLength > glbBytes.Length) {
 			throw new FormatException($"GLB header length ({totalLength}) exceeds buffer size ({glbBytes.Length}).");
 		}
 
-		string jsonText = null;
-		byte[] binChunk = Array.Empty<byte>();
-		int binOffset = 0;
-		int binLength = 0;
+		return totalLength;
+	}
+
+	private static void ReadGlbChunks(
+		byte[] glbBytes,
+		uint totalLength,
+		out string jsonText,
+		out byte[] binChunk,
+		out int binOffset,
+		out int binLength
+	) {
+		jsonText = null;
+		binChunk = Array.Empty<byte>();
+		binOffset = 0;
+		binLength = 0;
 
 		int offset = 12;
 		while (offset + 8 <= totalLength) {
-			uint chunkLen = ReadUInt32(glbBytes, offset);
-			uint chunkType = ReadUInt32(glbBytes, offset + 4);
+			uint chunkLen = BinaryAssetUtils.ReadUInt32(glbBytes, offset);
+			uint chunkType = BinaryAssetUtils.ReadUInt32(glbBytes, offset + 4);
 			offset += 8;
 			if (offset + chunkLen > totalLength) {
 				throw new FormatException("GLB chunk extends past end of file.");
@@ -165,22 +195,6 @@ internal static class GlbDataParser {
 		if (string.IsNullOrEmpty(jsonText)) {
 			throw new FormatException("GLB file contains no JSON chunk.");
 		}
-
-		if (MinimalJson.Parse(jsonText) is not Dictionary<string, object> root) {
-			throw new FormatException("GLB JSON root is not an object.");
-		}
-
-		List<BufferView> bufferViews = ParseBufferViews(root);
-		List<Accessor> accessors = ParseAccessors(root);
-
-		GlbSceneData scene = new();
-		ParseImages(root, bufferViews, binChunk, binOffset, binLength, scene);
-		List<int> textureImages = ParseTextureImages(root);
-		ParseMaterials(root, textureImages, scene);
-		ParseMeshes(root, accessors, bufferViews, binChunk, binOffset, binLength, scene);
-		ParseNodesAndRoots(root, scene);
-
-		return scene;
 	}
 
 	private readonly struct BufferView {
@@ -215,7 +229,7 @@ internal static class GlbDataParser {
 
 	private static List<BufferView> ParseBufferViews(Dictionary<string, object> root) {
 		List<BufferView> result = new();
-		if (GetList(root, "bufferViews") is not { } list) return result;
+		if (!TryGetList(root, "bufferViews", out List<object> list)) return result;
 		for (int i = 0; i < list.Count; i++) {
 			if (list[i] is not Dictionary<string, object> d) continue;
 			result.Add(new BufferView(
@@ -229,7 +243,7 @@ internal static class GlbDataParser {
 
 	private static List<Accessor> ParseAccessors(Dictionary<string, object> root) {
 		List<Accessor> result = new();
-		if (GetList(root, "accessors") is not { } list) return result;
+		if (!TryGetList(root, "accessors", out List<object> list)) return result;
 		for (int i = 0; i < list.Count; i++) {
 			if (list[i] is not Dictionary<string, object> d) continue;
 			result.Add(new Accessor(
@@ -252,14 +266,14 @@ internal static class GlbDataParser {
 		int binLength,
 		GlbSceneData scene
 	) {
-		if (GetList(root, "images") is not { } list) return;
+		if (!TryGetList(root, "images", out List<object> list)) return;
 		for (int i = 0; i < list.Count; i++) {
 			byte[] imgBytes = null;
 			if (list[i] is Dictionary<string, object> d) {
 				int bvIdx = GetInt(d, "bufferView", -1);
 				if (bvIdx >= 0 && bvIdx < bufferViews.Count) {
 					BufferView bv = bufferViews[bvIdx];
-					if (bv.ByteOffset >= 0 && bv.ByteLength > 0 && bv.ByteOffset + bv.ByteLength <= binLength) {
+					if (bv.ByteOffset >= 0 && bv.ByteLength > 0 && (long)bv.ByteOffset + bv.ByteLength <= binLength) {
 						imgBytes = new byte[bv.ByteLength];
 						Buffer.BlockCopy(binChunk, binOffset + bv.ByteOffset, imgBytes, 0, bv.ByteLength);
 					}
@@ -271,7 +285,7 @@ internal static class GlbDataParser {
 
 	private static List<int> ParseTextureImages(Dictionary<string, object> root) {
 		List<int> result = new();
-		if (GetList(root, "textures") is not { } list) return result;
+		if (!TryGetList(root, "textures", out List<object> list)) return result;
 		for (int i = 0; i < list.Count; i++) {
 			int source = list[i] is Dictionary<string, object> d ? GetInt(d, "source", -1) : -1;
 			result.Add(source);
@@ -284,34 +298,70 @@ internal static class GlbDataParser {
 		List<int> textureImages,
 		GlbSceneData scene
 	) {
-		if (GetList(root, "materials") is not { } list) return;
+		if (!TryGetList(root, "materials", out List<object> list)) return;
 		for (int i = 0; i < list.Count; i++) {
-			GlbMaterialData mat = new() { Name = $"Material_{i}" };
-			if (list[i] is Dictionary<string, object> d) {
-				string name = GetString(d, "name", null);
-				if (!string.IsNullOrEmpty(name)) {
-					mat.Name = name;
-				}
-				if (GetDict(d, "pbrMetallicRoughness") is { } pbr) {
-					if (GetList(pbr, "baseColorFactor") is { Count: >= 4 } bc) {
-						mat.BaseColor = new GlbVec4(
-							ToFloat(bc[0]),
-							ToFloat(bc[1]),
-							ToFloat(bc[2]),
-							ToFloat(bc[3])
-						);
-					}
-					mat.Metallic = GetFloat(pbr, "metallicFactor", 0f);
-					mat.Roughness = GetFloat(pbr, "roughnessFactor", 0.5f);
-					if (GetDict(pbr, "baseColorTexture") is { } texRef) {
-						int texIdx = GetInt(texRef, "index", -1);
-						if (texIdx >= 0 && texIdx < textureImages.Count) {
-							mat.BaseColorImageIndex = textureImages[texIdx];
-						}
-					}
-				}
+			scene.Materials.Add(ParseSingleMaterial(i, list[i], textureImages));
+		}
+	}
+
+	private static GlbMaterialData ParseSingleMaterial(int index, object entry, List<int> textureImages) {
+		GlbMaterialData mat = new() { Name = $"Material_{index}" };
+		if (entry is not Dictionary<string, object> d) {
+			return mat;
+		}
+
+		string name = GetString(d, "name", null);
+		if (!string.IsNullOrEmpty(name)) {
+			mat.Name = name;
+		}
+
+		if (TryGetDict(d, "pbrMetallicRoughness", out Dictionary<string, object> pbr)) {
+			ApplyPbrProperties(pbr, textureImages, mat);
+		}
+		return mat;
+	}
+
+	private static void ApplyPbrProperties(Dictionary<string, object> pbr, List<int> textureImages, GlbMaterialData mat) {
+		if (TryGetList(pbr, "baseColorFactor", out List<object> bc) && bc.Count >= 4) {
+			mat.BaseColor = new GlbVec4(ToFloat(bc[0]), ToFloat(bc[1]), ToFloat(bc[2]), ToFloat(bc[3]));
+		}
+		mat.Metallic = GetFloat(pbr, "metallicFactor", 0f);
+		mat.Roughness = GetFloat(pbr, "roughnessFactor", 0.5f);
+		if (TryGetDict(pbr, "baseColorTexture", out Dictionary<string, object> texRef)) {
+			int texIdx = GetInt(texRef, "index", -1);
+			if (texIdx >= 0 && texIdx < textureImages.Count) {
+				mat.BaseColorImageIndex = textureImages[texIdx];
 			}
-			scene.Materials.Add(mat);
+		}
+	}
+
+	private sealed class MeshAttributeAccumulator {
+		public readonly List<GlbVec3> Positions = new();
+		public readonly List<GlbVec3> Normals = new();
+		public readonly List<GlbVec4> Tangents = new();
+		public readonly List<GlbVec2> Uv0 = new();
+		public readonly List<GlbVec2> Uv1 = new();
+		public readonly List<GlbVec4> Colors = new();
+		public bool HasNormals;
+		public bool HasTangents;
+		public bool HasUv0;
+		public bool HasUv1;
+		public bool HasColors;
+	}
+
+	private readonly struct BinaryContext {
+		public readonly List<Accessor> Accessors;
+		public readonly List<BufferView> BufferViews;
+		public readonly byte[] BinChunk;
+		public readonly int BinOffset;
+		public readonly int BinLength;
+
+		public BinaryContext(List<Accessor> accessors, List<BufferView> bufferViews, byte[] binChunk, int binOffset, int binLength) {
+			Accessors = accessors;
+			BufferViews = bufferViews;
+			BinChunk = binChunk;
+			BinOffset = binOffset;
+			BinLength = binLength;
 		}
 	}
 
@@ -324,187 +374,229 @@ internal static class GlbDataParser {
 		int binLength,
 		GlbSceneData scene
 	) {
-		if (GetList(root, "meshes") is not { } meshesList) return;
+		if (!TryGetList(root, "meshes", out List<object> meshesList)) return;
+		BinaryContext ctx = new(accessors, bufferViews, binChunk, binOffset, binLength);
 		for (int m = 0; m < meshesList.Count; m++) {
-			GlbMeshData meshData = new() { Name = $"Mesh_{m}" };
-			if (meshesList[m] is not Dictionary<string, object> meshDict) {
-				scene.Meshes.Add(meshData);
-				continue;
-			}
+			scene.Meshes.Add(ParseSingleMesh(m, meshesList[m], ctx));
+		}
+	}
 
-			string meshName = GetString(meshDict, "name", null);
-			if (!string.IsNullOrEmpty(meshName)) {
-				meshData.Name = meshName;
-			}
+	private static GlbMeshData ParseSingleMesh(int index, object entry, BinaryContext ctx) {
+		GlbMeshData meshData = new() { Name = $"Mesh_{index}" };
+		if (entry is not Dictionary<string, object> meshDict) {
+			return meshData;
+		}
 
-			if (GetList(meshDict, "primitives") is not { Count: > 0 } prims) {
-				scene.Meshes.Add(meshData);
-				continue;
-			}
+		string meshName = GetString(meshDict, "name", null);
+		if (!string.IsNullOrEmpty(meshName)) {
+			meshData.Name = meshName;
+		}
 
-			List<GlbVec3> allPositions = new();
-			List<GlbVec3> allNormals = new();
-			List<GlbVec4> allTangents = new();
-			List<GlbVec2> allUv0 = new();
-			List<GlbVec2> allUv1 = new();
-			List<GlbVec4> allColors = new();
-			bool hasNormals = false;
-			bool hasTangents = false;
-			bool hasUv0 = false;
-			bool hasUv1 = false;
-			bool hasColors = false;
+		if (!TryGetList(meshDict, "primitives", out List<object> prims) || prims.Count == 0) {
+			return meshData;
+		}
 
-			for (int p = 0; p < prims.Count; p++) {
-				if (prims[p] is not Dictionary<string, object> prim) continue;
-				int mode = GetInt(prim, "mode", 4);
-				if (mode != 4) continue; // Triangles only
+		MeshAttributeAccumulator acc = new();
+		for (int p = 0; p < prims.Count; p++) {
+			AppendPrimitive(prims[p], ctx, acc, meshData);
+		}
 
-				if (GetDict(prim, "attributes") is not { } attrs) continue;
-				int posAcc = GetInt(attrs, "POSITION", -1);
-				if (posAcc < 0 || posAcc >= accessors.Count) continue;
+		CopyBuffersToMeshData(acc, meshData);
+		return meshData;
+	}
 
-				GlbVec3[] primPos = ReadVec3Array(accessors[posAcc], bufferViews, binChunk, binOffset, binLength, negateX: true);
-				int vertCount = primPos.Length;
-				int baseVertex = allPositions.Count;
-				allPositions.AddRange(primPos);
+	private static void CopyBuffersToMeshData(MeshAttributeAccumulator acc, GlbMeshData meshData) {
+		meshData.Positions = acc.Positions.ToArray();
+		if (acc.HasNormals) meshData.Normals = acc.Normals.ToArray();
+		if (acc.HasTangents) meshData.Tangents = acc.Tangents.ToArray();
+		if (acc.HasUv0) meshData.Uv0 = acc.Uv0.ToArray();
+		if (acc.HasUv1) meshData.Uv1 = acc.Uv1.ToArray();
+		if (acc.HasColors) meshData.Colors = acc.Colors.ToArray();
+	}
 
-				int normAcc = GetInt(attrs, "NORMAL", -1);
-				if (normAcc >= 0 && normAcc < accessors.Count) {
-					EnsurePadding(allNormals, baseVertex, new GlbVec3(0f, 1f, 0f));
-					allNormals.AddRange(ReadVec3Array(accessors[normAcc], bufferViews, binChunk, binOffset, binLength, negateX: true));
-					hasNormals = true;
-				} else if (hasNormals) {
-					EnsurePadding(allNormals, baseVertex + vertCount, new GlbVec3(0f, 1f, 0f));
-				}
+	private static void AppendPrimitive(
+		object primEntry,
+		BinaryContext ctx,
+		MeshAttributeAccumulator acc,
+		GlbMeshData meshData
+	) {
+		if (primEntry is not Dictionary<string, object> prim) return;
+		if (GetInt(prim, "mode", 4) != 4) return; // Triangles only
+		if (!TryGetDict(prim, "attributes", out Dictionary<string, object> attrs)) return;
 
-				int tanAcc = GetInt(attrs, "TANGENT", -1);
-				if (tanAcc >= 0 && tanAcc < accessors.Count) {
-					EnsurePadding(allTangents, baseVertex, new GlbVec4(1f, 0f, 0f, 1f));
-					allTangents.AddRange(ReadTangentArray(accessors[tanAcc], bufferViews, binChunk, binOffset, binLength));
-					hasTangents = true;
-				} else if (hasTangents) {
-					EnsurePadding(allTangents, baseVertex + vertCount, new GlbVec4(1f, 0f, 0f, 1f));
-				}
+		int posAcc = GetInt(attrs, "POSITION", -1);
+		if (posAcc < 0 || posAcc >= ctx.Accessors.Count) return;
 
-				int uv0Acc = GetInt(attrs, "TEXCOORD_0", -1);
-				if (uv0Acc >= 0 && uv0Acc < accessors.Count) {
-					EnsurePadding(allUv0, baseVertex, new GlbVec2(0f, 0f));
-					allUv0.AddRange(ReadVec2Array(accessors[uv0Acc], bufferViews, binChunk, binOffset, binLength, flipV: true));
-					hasUv0 = true;
-				} else if (hasUv0) {
-					EnsurePadding(allUv0, baseVertex + vertCount, new GlbVec2(0f, 0f));
-				}
+		GlbVec3[] primPos = ReadVec3Array(ctx.Accessors[posAcc], ctx.BufferViews, ctx.BinChunk, ctx.BinOffset, ctx.BinLength, negateX: true);
+		int vertCount = primPos.Length;
+		int baseVertex = acc.Positions.Count;
+		acc.Positions.AddRange(primPos);
 
-				int uv1Acc = GetInt(attrs, "TEXCOORD_1", -1);
-				if (uv1Acc >= 0 && uv1Acc < accessors.Count) {
-					EnsurePadding(allUv1, baseVertex, new GlbVec2(0f, 0f));
-					allUv1.AddRange(ReadVec2Array(accessors[uv1Acc], bufferViews, binChunk, binOffset, binLength, flipV: true));
-					hasUv1 = true;
-				} else if (hasUv1) {
-					EnsurePadding(allUv1, baseVertex + vertCount, new GlbVec2(0f, 0f));
-				}
+		AppendOptionalVertexAttributes(attrs, ctx, acc, baseVertex, vertCount);
+		int[] indices = ReadPrimitiveIndices(prim, ctx, baseVertex, vertCount);
+		ReverseTriangleWinding(indices);
 
-				int colAcc = GetInt(attrs, "COLOR_0", -1);
-				if (colAcc >= 0 && colAcc < accessors.Count) {
-					EnsurePadding(allColors, baseVertex, new GlbVec4(1f, 1f, 1f, 1f));
-					allColors.AddRange(ReadColorArray(accessors[colAcc], bufferViews, binChunk, binOffset, binLength));
-					hasColors = true;
-				} else if (hasColors) {
-					EnsurePadding(allColors, baseVertex + vertCount, new GlbVec4(1f, 1f, 1f, 1f));
-				}
+		meshData.Submeshes.Add(new GlbSubmeshData {
+			Indices = indices,
+			MaterialIndex = GetInt(prim, "material", -1)
+		});
+	}
 
-				int[] indices;
-				int idxAcc = GetInt(prim, "indices", -1);
-				if (idxAcc >= 0 && idxAcc < accessors.Count) {
-					indices = ReadIndexArray(accessors[idxAcc], bufferViews, binChunk, binOffset, binLength, baseVertex);
-				} else {
-					indices = new int[vertCount];
-					for (int i = 0; i < vertCount; i++) {
-						indices[i] = baseVertex + i;
-					}
-				}
+	private static void AppendOptionalVertexAttributes(
+		Dictionary<string, object> attrs,
+		BinaryContext ctx,
+		MeshAttributeAccumulator acc,
+		int baseVertex,
+		int vertCount
+	) {
+		AppendAttribute(attrs, "NORMAL", ctx, acc.Normals, ref acc.HasNormals, baseVertex, vertCount, new GlbVec3(0f, 1f, 0f),
+			(a, c) => ReadVec3Array(a, c.BufferViews, c.BinChunk, c.BinOffset, c.BinLength, negateX: true));
+		AppendAttribute(attrs, "TANGENT", ctx, acc.Tangents, ref acc.HasTangents, baseVertex, vertCount, new GlbVec4(1f, 0f, 0f, 1f),
+			(a, c) => ReadTangentArray(a, c.BufferViews, c.BinChunk, c.BinOffset, c.BinLength));
+		AppendAttribute(attrs, "TEXCOORD_0", ctx, acc.Uv0, ref acc.HasUv0, baseVertex, vertCount, new GlbVec2(0f, 0f),
+			(a, c) => ReadVec2Array(a, c.BufferViews, c.BinChunk, c.BinOffset, c.BinLength, flipV: true));
+		AppendAttribute(attrs, "TEXCOORD_1", ctx, acc.Uv1, ref acc.HasUv1, baseVertex, vertCount, new GlbVec2(0f, 0f),
+			(a, c) => ReadVec2Array(a, c.BufferViews, c.BinChunk, c.BinOffset, c.BinLength, flipV: true));
+		AppendAttribute(attrs, "COLOR_0", ctx, acc.Colors, ref acc.HasColors, baseVertex, vertCount, new GlbVec4(1f, 1f, 1f, 1f),
+			(a, c) => ReadColorArray(a, c.BufferViews, c.BinChunk, c.BinOffset, c.BinLength));
+	}
 
-				// Reverse winding (i0, i2, i1) to match X-axis reflection into left-handed Unity space.
-				for (int i = 0; i + 2 < indices.Length; i += 3) {
-					int tmp = indices[i + 1];
-					indices[i + 1] = indices[i + 2];
-					indices[i + 2] = tmp;
-				}
+	private static void AppendAttribute<T>(
+		Dictionary<string, object> attrs,
+		string attrName,
+		BinaryContext ctx,
+		List<T> target,
+		ref bool hasFlag,
+		int baseVertex,
+		int vertCount,
+		T defaultValue,
+		Func<Accessor, BinaryContext, T[]> reader
+	) {
+		int accIdx = GetInt(attrs, attrName, -1);
+		if (accIdx >= 0 && accIdx < ctx.Accessors.Count) {
+			EnsurePadding(target, baseVertex, defaultValue);
+			target.AddRange(reader(ctx.Accessors[accIdx], ctx));
+			hasFlag = true;
+		} else if (hasFlag) {
+			EnsurePadding(target, baseVertex + vertCount, defaultValue);
+		}
+	}
 
-				meshData.Submeshes.Add(new GlbSubmeshData {
-					Indices = indices,
-					MaterialIndex = GetInt(prim, "material", -1)
-				});
-			}
+	private static int[] ReadPrimitiveIndices(Dictionary<string, object> prim, BinaryContext ctx, int baseVertex, int vertCount) {
+		int idxAcc = GetInt(prim, "indices", -1);
+		if (idxAcc >= 0 && idxAcc < ctx.Accessors.Count) {
+			return ReadIndexArray(ctx.Accessors[idxAcc], ctx.BufferViews, ctx.BinChunk, ctx.BinOffset, ctx.BinLength, baseVertex);
+		}
+		int[] indices = new int[vertCount];
+		for (int i = 0; i < vertCount; i++) {
+			indices[i] = baseVertex + i;
+		}
+		return indices;
+	}
 
-			meshData.Positions = allPositions.ToArray();
-			if (hasNormals) meshData.Normals = allNormals.ToArray();
-			if (hasTangents) meshData.Tangents = allTangents.ToArray();
-			if (hasUv0) meshData.Uv0 = allUv0.ToArray();
-			if (hasUv1) meshData.Uv1 = allUv1.ToArray();
-			if (hasColors) meshData.Colors = allColors.ToArray();
-
-			scene.Meshes.Add(meshData);
+	private static void ReverseTriangleWinding(int[] indices) {
+		// Reverse winding (i0, i2, i1) to match X-axis reflection into left-handed Unity space.
+		for (int i = 0; i + 2 < indices.Length; i += 3) {
+			int tmp = indices[i + 1];
+			indices[i + 1] = indices[i + 2];
+			indices[i + 2] = tmp;
 		}
 	}
 
 	private static void ParseNodesAndRoots(Dictionary<string, object> root, GlbSceneData scene) {
-		if (GetList(root, "nodes") is { } nodesList) {
-			for (int i = 0; i < nodesList.Count; i++) {
-				GlbNodeData node = new() { Name = $"Node_{i}" };
-				if (nodesList[i] is Dictionary<string, object> d) {
-					string name = GetString(d, "name", null);
-					if (!string.IsNullOrEmpty(name)) {
-						node.Name = name;
-					}
-					node.MeshIndex = GetInt(d, "mesh", -1);
-
-					if (GetList(d, "matrix") is { Count: 16 } matList) {
-						DecomposeMatrixToUnityTrs(matList, out node.LocalPosition, out node.LocalRotation, out node.LocalScale);
-					} else {
-						if (GetList(d, "translation") is { Count: >= 3 } t) {
-							node.LocalPosition = new GlbVec3(-ToFloat(t[0]), ToFloat(t[1]), ToFloat(t[2]));
-						}
-						if (GetList(d, "rotation") is { Count: >= 4 } r) {
-							// X-axis reflection of quaternion (x, y, z, w) -> (x, -y, -z, w).
-							node.LocalRotation = new GlbVec4(ToFloat(r[0]), -ToFloat(r[1]), -ToFloat(r[2]), ToFloat(r[3]));
-						}
-						if (GetList(d, "scale") is { Count: >= 3 } s) {
-							node.LocalScale = new GlbVec3(ToFloat(s[0]), ToFloat(s[1]), ToFloat(s[2]));
-						}
-					}
-
-					if (GetList(d, "children") is { } children) {
-						for (int c = 0; c < children.Count; c++) {
-							node.Children.Add(ToInt(children[c]));
-						}
-					}
-				}
-				scene.Nodes.Add(node);
-			}
-		}
-
-		int sceneIndex = GetInt(root, "scene", 0);
-		if (GetList(root, "scenes") is { Count: > 0 } scenes && sceneIndex >= 0 && sceneIndex < scenes.Count) {
-			if (scenes[sceneIndex] is Dictionary<string, object> sceneDict && GetList(sceneDict, "nodes") is { } rootNodes) {
-				for (int i = 0; i < rootNodes.Count; i++) {
-					scene.RootNodes.Add(ToInt(rootNodes[i]));
-				}
-			}
-		}
-
+		ParseNodes(root, scene);
+		ParseSceneRootNodes(root, scene);
 		if (scene.RootNodes.Count == 0 && scene.Nodes.Count > 0) {
-			HashSet<int> childSet = new();
-			for (int i = 0; i < scene.Nodes.Count; i++) {
-				for (int c = 0; c < scene.Nodes[i].Children.Count; c++) {
-					childSet.Add(scene.Nodes[i].Children[c]);
-				}
+			InferRootNodes(scene);
+		}
+	}
+
+	private static void ParseNodes(Dictionary<string, object> root, GlbSceneData scene) {
+		if (!TryGetList(root, "nodes", out List<object> nodesList)) return;
+		for (int i = 0; i < nodesList.Count; i++) {
+			scene.Nodes.Add(ParseSingleNode(i, nodesList[i]));
+		}
+	}
+
+	private static GlbNodeData ParseSingleNode(int index, object entry) {
+		GlbNodeData node = new() { Name = $"Node_{index}" };
+		if (entry is not Dictionary<string, object> d) {
+			return node;
+		}
+
+		string name = GetString(d, "name", null);
+		if (!string.IsNullOrEmpty(name)) {
+			node.Name = name;
+		}
+		node.MeshIndex = GetInt(d, "mesh", -1);
+		ApplyNodeTransform(d, node);
+
+		if (TryGetList(d, "children", out List<object> children)) {
+			for (int c = 0; c < children.Count; c++) {
+				node.Children.Add(ToInt(children[c]));
 			}
-			for (int i = 0; i < scene.Nodes.Count; i++) {
-				if (!childSet.Contains(i)) {
-					scene.RootNodes.Add(i);
-				}
+		}
+		return node;
+	}
+
+	private static void ApplyNodeTransform(Dictionary<string, object> d, GlbNodeData node) {
+		if (TryGetList(d, "matrix", out List<object> matList) && matList.Count == 16) {
+			DecomposeMatrixToUnityTrs(matList, out node.LocalPosition, out node.LocalRotation, out node.LocalScale);
+			return;
+		}
+
+		if (TryGetList(d, "translation", out List<object> t) && t.Count >= 3) {
+			node.LocalPosition = new GlbVec3(-ToFloat(t[0]), ToFloat(t[1]), ToFloat(t[2]));
+		}
+		if (TryGetList(d, "rotation", out List<object> r) && r.Count >= 4) {
+			// X-axis reflection of quaternion (x, y, z, w) -> (x, -y, -z, w).
+			node.LocalRotation = new GlbVec4(ToFloat(r[0]), -ToFloat(r[1]), -ToFloat(r[2]), ToFloat(r[3]));
+		}
+		if (TryGetList(d, "scale", out List<object> s) && s.Count >= 3) {
+			node.LocalScale = new GlbVec3(ToFloat(s[0]), ToFloat(s[1]), ToFloat(s[2]));
+		}
+	}
+
+	private static void ParseSceneRootNodes(Dictionary<string, object> root, GlbSceneData scene) {
+		int sceneIndex = GetInt(root, "scene", 0);
+		if (!TryGetList(root, "scenes", out List<object> scenes) || sceneIndex < 0 || sceneIndex >= scenes.Count) {
+			return;
+		}
+		if (scenes[sceneIndex] is Dictionary<string, object> sceneDict
+			&& TryGetList(sceneDict, "nodes", out List<object> rootNodes)) {
+			for (int i = 0; i < rootNodes.Count; i++) {
+				scene.RootNodes.Add(ToInt(rootNodes[i]));
 			}
+		}
+	}
+
+	private static void InferRootNodes(GlbSceneData scene) {
+		HashSet<int> childSet = new();
+		for (int i = 0; i < scene.Nodes.Count; i++) {
+			for (int c = 0; c < scene.Nodes[i].Children.Count; c++) {
+				childSet.Add(scene.Nodes[i].Children[c]);
+			}
+		}
+		for (int i = 0; i < scene.Nodes.Count; i++) {
+			if (!childSet.Contains(i)) {
+				scene.RootNodes.Add(i);
+			}
+		}
+	}
+
+	private readonly struct RotationMatrix3x3 {
+		public readonly float R00, R10, R20;
+		public readonly float R01, R11, R21;
+		public readonly float R02, R12, R22;
+
+		public RotationMatrix3x3(
+			float r00, float r10, float r20,
+			float r01, float r11, float r21,
+			float r02, float r12, float r22
+		) {
+			R00 = r00; R10 = r10; R20 = r20;
+			R01 = r01; R11 = r11; R21 = r21;
+			R02 = r02; R12 = r12; R22 = r22;
 		}
 	}
 
@@ -518,9 +610,8 @@ internal static class GlbDataParser {
 		float m00 = ToFloat(m[0]), m10 = ToFloat(m[1]), m20 = ToFloat(m[2]);
 		float m01 = ToFloat(m[4]), m11 = ToFloat(m[5]), m21 = ToFloat(m[6]);
 		float m02 = ToFloat(m[8]), m12 = ToFloat(m[9]), m22 = ToFloat(m[10]);
-		float tx = ToFloat(m[12]), ty = ToFloat(m[13]), tz = ToFloat(m[14]);
 
-		pos = new GlbVec3(-tx, ty, tz);
+		pos = new GlbVec3(-ToFloat(m[12]), ToFloat(m[13]), ToFloat(m[14]));
 
 		float sx = (float)Math.Sqrt(m00 * m00 + m10 * m10 + m20 * m20);
 		float sy = (float)Math.Sqrt(m01 * m01 + m11 * m11 + m21 * m21);
@@ -534,40 +625,63 @@ internal static class GlbDataParser {
 		}
 		scale = new GlbVec3(sx, sy, sz);
 
-		float r00 = sx != 0f ? m00 / sx : 1f, r10 = sx != 0f ? m10 / sx : 0f, r20 = sx != 0f ? m20 / sx : 0f;
-		float r01 = sy != 0f ? m01 / sy : 0f, r11 = sy != 0f ? m11 / sy : 1f, r21 = sy != 0f ? m21 / sy : 0f;
-		float r02 = sz != 0f ? m02 / sz : 0f, r12 = sz != 0f ? m12 / sz : 0f, r22 = sz != 0f ? m22 / sz : 1f;
-
-		float trace = r00 + r11 + r22;
-		float qx, qy, qz, qw;
-		if (trace > 0f) {
-			float s = (float)Math.Sqrt(trace + 1f) * 2f;
-			qw = 0.25f * s;
-			qx = (r21 - r12) / s;
-			qy = (r02 - r20) / s;
-			qz = (r10 - r01) / s;
-		} else if (r00 > r11 && r00 > r22) {
-			float s = (float)Math.Sqrt(1f + r00 - r11 - r22) * 2f;
-			qw = (r21 - r12) / s;
-			qx = 0.25f * s;
-			qy = (r01 + r10) / s;
-			qz = (r02 + r20) / s;
-		} else if (r11 > r22) {
-			float s = (float)Math.Sqrt(1f + r11 - r00 - r22) * 2f;
-			qw = (r02 - r20) / s;
-			qx = (r01 + r10) / s;
-			qy = 0.25f * s;
-			qz = (r12 + r21) / s;
-		} else {
-			float s = (float)Math.Sqrt(1f + r22 - r00 - r11) * 2f;
-			qw = (r10 - r01) / s;
-			qx = (r02 + r20) / s;
-			qy = (r12 + r21) / s;
-			qz = 0.25f * s;
-		}
-
-		rot = new GlbVec4(qx, -qy, -qz, qw);
+		RotationMatrix3x3 r = BuildNormalizedRotation(m00, m10, m20, m01, m11, m21, m02, m12, m22, sx, sy, sz);
+		rot = RotationMatrixToUnityQuaternion(r);
 	}
+
+	private static RotationMatrix3x3 BuildNormalizedRotation(
+		float m00, float m10, float m20,
+		float m01, float m11, float m21,
+		float m02, float m12, float m22,
+		float sx, float sy, float sz
+	) {
+		bool hasX = Math.Abs(sx) > 1e-8f;
+		bool hasY = Math.Abs(sy) > 1e-8f;
+		bool hasZ = Math.Abs(sz) > 1e-8f;
+		return new RotationMatrix3x3(
+			hasX ? m00 / sx : 1f, hasX ? m10 / sx : 0f, hasX ? m20 / sx : 0f,
+			hasY ? m01 / sy : 0f, hasY ? m11 / sy : 1f, hasY ? m21 / sy : 0f,
+			hasZ ? m02 / sz : 0f, hasZ ? m12 / sz : 0f, hasZ ? m22 / sz : 1f
+		);
+	}
+
+	private static GlbVec4 RotationMatrixToUnityQuaternion(RotationMatrix3x3 r) {
+		float trace = r.R00 + r.R11 + r.R22;
+		if (trace > 0f) {
+			float s = (float)Math.Sqrt(Math.Max(0f, trace + 1f)) * 2f;
+			return BuildUnityQuaternionTrace(s, r);
+		}
+		if (r.R00 > r.R11 && r.R00 > r.R22) {
+			float s = (float)Math.Sqrt(Math.Max(0f, 1f + r.R00 - r.R11 - r.R22)) * 2f;
+			return BuildUnityQuaternionX(s, r);
+		}
+		if (r.R11 > r.R22) {
+			float s = (float)Math.Sqrt(Math.Max(0f, 1f + r.R11 - r.R00 - r.R22)) * 2f;
+			return BuildUnityQuaternionY(s, r);
+		}
+		float sz = (float)Math.Sqrt(Math.Max(0f, 1f + r.R22 - r.R00 - r.R11)) * 2f;
+		return BuildUnityQuaternionZ(sz, r);
+	}
+
+	private static GlbVec4 BuildUnityQuaternionTrace(float s, RotationMatrix3x3 r) =>
+		s <= 1e-6f
+			? new GlbVec4(0f, 0f, 0f, 1f)
+			: new GlbVec4((r.R21 - r.R12) / s, -((r.R02 - r.R20) / s), -((r.R10 - r.R01) / s), 0.25f * s);
+
+	private static GlbVec4 BuildUnityQuaternionX(float s, RotationMatrix3x3 r) =>
+		s <= 1e-6f
+			? new GlbVec4(0f, 0f, 0f, 1f)
+			: new GlbVec4(0.25f * s, -((r.R01 + r.R10) / s), -((r.R02 + r.R20) / s), (r.R21 - r.R12) / s);
+
+	private static GlbVec4 BuildUnityQuaternionY(float s, RotationMatrix3x3 r) =>
+		s <= 1e-6f
+			? new GlbVec4(0f, 0f, 0f, 1f)
+			: new GlbVec4((r.R01 + r.R10) / s, -(0.25f * s), -((r.R12 + r.R21) / s), (r.R02 - r.R20) / s);
+
+	private static GlbVec4 BuildUnityQuaternionZ(float s, RotationMatrix3x3 r) =>
+		s <= 1e-6f
+			? new GlbVec4(0f, 0f, 0f, 1f)
+			: new GlbVec4((r.R02 + r.R20) / s, -((r.R12 + r.R21) / s), -(0.25f * s), (r.R10 - r.R01) / s);
 
 	private static GlbVec3[] ReadVec3Array(
 		Accessor acc,
@@ -691,14 +805,17 @@ internal static class GlbDataParser {
 			throw new FormatException($"Invalid glTF bufferView index {acc.BufferViewIndex}.");
 		}
 		BufferView bv = bufferViews[acc.BufferViewIndex];
+		if (bv.ByteOffset < 0 || acc.ByteOffset < 0 || acc.Count < 0) {
+			throw new FormatException("glTF accessor has negative offset or count.");
+		}
 		int elemSize = GetComponentSize(acc.ComponentType) * componentCount;
 		stride = bv.ByteStride > 0 ? bv.ByteStride : elemSize;
-		int relStart = bv.ByteOffset + acc.ByteOffset;
-		int requiredEnd = acc.Count > 0 ? relStart + (acc.Count - 1) * stride + elemSize : relStart;
+		long relStart = (long)bv.ByteOffset + acc.ByteOffset;
+		long requiredEnd = acc.Count > 0 ? relStart + (long)(acc.Count - 1) * stride + elemSize : relStart;
 		if (relStart < 0 || requiredEnd > binLength) {
 			throw new FormatException("glTF accessor extends past BIN chunk bounds.");
 		}
-		start = binOffset + relStart;
+		start = binOffset + (int)relStart;
 	}
 
 	private static int GetComponentSize(int componentType) => componentType switch {
@@ -725,25 +842,23 @@ internal static class GlbDataParser {
 		}
 	}
 
-	private static bool IsGzip(byte[] data) =>
-		data.Length >= 2 && data[0] == 0x1F && data[1] == 0x8B;
-
-	private static byte[] Gunzip(byte[] compressed) {
-		using MemoryStream input = new(compressed);
-		using GZipStream gz = new(input, CompressionMode.Decompress);
-		using MemoryStream output = new();
-		gz.CopyTo(output);
-		return output.ToArray();
+	private static bool TryGetDict(Dictionary<string, object> d, string key, out Dictionary<string, object> result) {
+		if (d.TryGetValue(key, out object v) && v is Dictionary<string, object> dict) {
+			result = dict;
+			return true;
+		}
+		result = null;
+		return false;
 	}
 
-	private static uint ReadUInt32(byte[] data, int offset) =>
-		(uint)(data[offset] | (data[offset + 1] << 8) | (data[offset + 2] << 16) | (data[offset + 3] << 24));
-
-	private static Dictionary<string, object> GetDict(Dictionary<string, object> d, string key) =>
-		d.TryGetValue(key, out object v) ? v as Dictionary<string, object> : null;
-
-	private static List<object> GetList(Dictionary<string, object> d, string key) =>
-		d.TryGetValue(key, out object v) ? v as List<object> : null;
+	private static bool TryGetList(Dictionary<string, object> d, string key, out List<object> result) {
+		if (d.TryGetValue(key, out object v) && v is List<object> list) {
+			result = list;
+			return true;
+		}
+		result = null;
+		return false;
+	}
 
 	private static string GetString(Dictionary<string, object> d, string key, string fallback) =>
 		d.TryGetValue(key, out object v) && v is string s ? s : fallback;

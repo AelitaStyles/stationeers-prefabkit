@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Recipes &amp; Metadata | Stationeers Prefab Kit</title>
+	<meta name="description" content="API reference for PrefabLocalization, PrefabStationpedia, PrefabRecipeHelper, and StandaloneCircuitboardHelper in Stationeers Prefab Kit.">
+	<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+
+	<header class="site-header">
+		<div class="header-inner">
+			<a class="site-brand" href="./index.html">Stationeers Prefab Kit</a>
+			<nav class="primary-nav" aria-label="Primary">
+				<ul>
+					<li><a href="./index.html">Overview</a></li>
+					<li><a href="./prefabs.html">Prefabs</a></li>
+					<li><a href="./recipes-metadata.html" aria-current="page">Recipes &amp; Metadata</a></li>
+					<li><a href="./materials-assets.html">Assets &amp; Materials</a></li>
+					<li><a href="./textures-thumbnails.html">Textures &amp; Thumbnails</a></li>
+				</ul>
+			</nav>
+		</div>
+	</header>
+
+	<main id="main-content" class="page-layout">
+		<aside class="page-toc" aria-label="On this page">
+			<p class="page-toc-title">On this page</p>
+			<ul>
+				<li><a href="#prefab-localization"><code>PrefabLocalization</code></a></li>
+				<li><a href="#prefab-stationpedia"><code>PrefabStationpedia</code></a></li>
+				<li><a href="#prefab-recipe-helper"><code>PrefabRecipeHelper</code></a></li>
+				<li><a href="#standalone-circuitboard-helper"><code>StandaloneCircuitboardHelper</code></a></li>
+			</ul>
+		</aside>
+
+		<div class="page-content">
+			<section class="page-intro">
+				<h1>Recipes &amp; Metadata</h1>
+				<p class="lead">
+					Register thing and slot localisation, declare custom Stationpedia pages, inject fabricator
+					recipes, and suppress vanilla device-linking logic for standalone Console circuitboards.
+				</p>
+			</section>
+
+			<section aria-labelledby="prefab-localization">
+				<h2 id="prefab-localization"><code>PrefabLocalization</code></h2>
+				<p class="decl">public static class PrefabLocalization &middot; Stationeers.PrefabKit</p>
+				<p>
+					Writes display names, descriptions, and slot labels into active and fallback
+					<code>Localization</code> tables, caching entries and reapplying them via a Harmony postfix on
+					<code>Localization.LoadLanguageFilesFromXml</code>.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="localization-caption" class="table-wrapper">
+					<table>
+						<caption id="localization-caption">PrefabLocalization methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>RegisterThing(int prefabHash, string displayName, string description = null)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Creates a <code>Localization.LocalizationThingDat</code> with
+									<code>PrefabName = displayName</code> and
+									<code>Description = description ?? string.Empty</code>, then writes it into both
+									<code>Localization.ThingLocalized[prefabHash]</code> and
+									<code>Localization.FallbackThingsLocalized[prefabHash]</code> (when non-null).
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>RenameThing(int prefabHash, string newDisplayName)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Renames an existing vanilla or modded thing while preserving its localised description
+									(looked up via <code>GetExistingDescription</code>), caching the override for language
+									reloads.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>GetExistingDescription(int prefabHash)</code></td>
+								<td data-label="Returns"><code>string</code></td>
+								<td data-label="Behaviour">
+									Returns the currently registered description for <code>prefabHash</code> from
+									<code>Localization.ThingLocalized</code> or <code>Localization.FallbackThingsLocalized</code>,
+									or an empty string if none exists.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>EnsureThingRegistered(int prefabHash, string displayName, string description = null)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Registers a display name and description only if no entry has already been registered for
+									<code>prefabHash</code>, preventing implicit fallbacks from overwriting explicit
+									descriptions.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>RegisterSlot(string slotKey, string displayName)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Hashes <code>slotKey</code> with <code>Animator.StringToHash(slotKey)</code> and writes
+									<code>displayName</code> into both <code>Localization.SlotsName</code> and
+									<code>Localization.FallbackSlotsName</code>, caching it for language reloads. Ignores null or empty keys.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>ReapplyAll()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Reapplies cached thing and slot entries to active and fallback <code>Localization</code>
+									tables (runs automatically after XML language loads).
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Reset()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Clears cached localisation entries on plugin shutdown.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<h3>Example</h3>
+<pre><code class="language-csharp">int prefabHash = Animator.StringToHash("MyMod_ItemDualSprayer");
+
+PrefabLocalization.RegisterThing(
+	prefabHash,
+	displayName: "Spray Gun Mk.II",
+	description: "Dual-canister industrial paint sprayer with stripe support."
+);
+
+PrefabLocalization.RegisterSlot("SecondaryPaint", "Secondary Paint Can");</code></pre>
+			</section>
+
+			<section aria-labelledby="prefab-stationpedia">
+				<h2 id="prefab-stationpedia"><code>PrefabStationpedia</code></h2>
+				<p class="decl">public static class PrefabStationpedia &middot; Stationeers.PrefabKit</p>
+				<p>
+					Declarative registry for custom Stationpedia guide, lore, and filtered pages. Cached entries
+					reapply via a Harmony postfix on <code>Stationpedia.Regenerate</code>.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="stationpedia-caption" class="table-wrapper">
+					<table>
+						<caption id="stationpedia-caption">PrefabStationpedia methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>RegisterGuide(string key, string title, Func&lt;string&gt; bodyFactory, bool importantPage = true, int sortPriority = 10)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Registers and caches a custom guide page (<code>SPDAEntryType.Guides</code>) for
+									reapplication on <code>Stationpedia.Regenerate</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>RegisterLore(string key, string title, Func&lt;string&gt; bodyFactory, bool importantPage = false, int sortPriority = 10)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Registers and caches a custom lore page (<code>SPDAEntryType.Lore</code>) for
+									reapplication on <code>Stationpedia.Regenerate</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>RegisterPage(string key, string title, Func&lt;string&gt; bodyFactory, SPDAEntryType displayFilter, bool importantPage = false, int sortPriority = 10)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Registers a custom page with explicit <code>displayFilter</code>,
+									<code>importantPage</code>, and <code>sortPriority</code>. Ignores null/empty keys or
+									titles, and null <code>bodyFactory</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>ReapplyAll()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Evaluates each <code>bodyFactory</code>, parses the page, and calls
+									<code>Stationpedia.Register</code> (runs automatically after
+									<code>Stationpedia.Regenerate</code>). No-op on headless servers.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Reset()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Clears cached Stationpedia page registrations (call on plugin shutdown).
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<h3>Example</h3>
+<pre><code class="language-csharp">PrefabStationpedia.RegisterGuide(
+	key: "MyMod_GuideOverview",
+	title: "Custom Telemetry Guide",
+	bodyFactory: () =&gt; "Install the Telemetry Circuitboard into any Console to view live diagnostics.",
+	importantPage: true,
+	sortPriority: 15
+);</code></pre>
+			</section>
+
+			<section aria-labelledby="prefab-recipe-helper">
+				<h2 id="prefab-recipe-helper"><code>PrefabRecipeHelper</code></h2>
+				<p class="decl">public static class PrefabRecipeHelper &middot; Stationeers.PrefabKit</p>
+				<p>
+					Injects recipes into a fabricator's <code>DynamicThingRecipeComparable</code> table (e.g.
+					<code>ToolManufactory.RecipeComparable</code>, <code>ElectronicsPrinter.RecipeComparable</code>,
+					<code>HydraulicPipeBender.RecipeComparable</code>) with missing-prefab and duplicate guards.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="recipe-helper-caption" class="table-wrapper">
+					<table>
+						<caption id="recipe-helper-caption">PrefabRecipeHelper methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>TryInjectRecipe(DynamicThingRecipeComparable target, string prefabName, Recipe recipe, MachineTier tier = MachineTier.TierOne, bool refreshList = false)</code></td>
+								<td data-label="Returns"><code>bool</code></td>
+								<td data-label="Behaviour">
+									Checks <code>target != null</code>, finds <code>prefabName</code> via
+									<code>Prefab.Find&lt;DynamicThing&gt;</code>, and guards against duplicates via
+									<code>target.AllRecipes.ContainsKey(prefab)</code>. Calls <code>target.AddRecipe</code>
+									with a new <code>WorldManager.RecipeData</code>; if inserted and
+									<code>refreshList</code> is <code>true</code>, calls
+									<code>target.GenerateRecipieList()</code>. Returns <code>true</code> if inserted.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>InjectRecipe(DynamicThingRecipeComparable target, string prefabName, Recipe recipe, MachineTier tier = MachineTier.TierOne, bool refreshList = false)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Void wrapper around <code>TryInjectRecipe</code>.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<div class="callout callout-tip">
+					<span class="callout-title">Batching recipes and <code>GenerateRecipieList()</code></span>
+					<p>
+						Stationeers spells the refresh method <code>GenerateRecipieList()</code>. For multiple recipes on
+						one fabricator, leave <code>refreshList: false</code> until the last call, or call
+						<code>target.GenerateRecipieList()</code> once at the end if any call returned <code>true</code>.
+					</p>
+				</div>
+
+				<h3>Example: batch-injecting recipes</h3>
+<pre><code class="language-csharp">DynamicThingRecipeComparable printer = ElectronicsPrinter.RecipeComparable;
+bool changed = false;
+
+changed |= PrefabRecipeHelper.TryInjectRecipe(
+	printer,
+	"MyMod_CircuitboardTelemetry",
+	new Recipe { Iron = 2, Gold = 1, Copper = 1, Time = 5f },
+	MachineTier.TierOne
+);
+
+changed |= PrefabRecipeHelper.TryInjectRecipe(
+	printer,
+	"MyMod_CircuitboardController",
+	new Recipe { Steel = 2, Gold = 2, Silicon = 1, Time = 8f },
+	MachineTier.TierTwo
+);
+
+if (changed) {
+	printer.GenerateRecipieList();
+}</code></pre>
+			</section>
+
+			<section aria-labelledby="standalone-circuitboard-helper">
+				<h2 id="standalone-circuitboard-helper"><code>StandaloneCircuitboardHelper</code></h2>
+				<p class="decl">public static class StandaloneCircuitboardHelper &middot; Stationeers.PrefabKit</p>
+				<p>
+					Suppresses vanilla <code>GasDisplay</code>, <code>Circuitboard</code>, and <code>Motherboard</code>
+					device-linking logic for custom standalone Console circuitboards cloned from vanilla boards.
+				</p>
+				<div tabindex="0" role="region" aria-labelledby="standalone-cb-caption" class="table-wrapper">
+					<table>
+						<caption id="standalone-cb-caption">StandaloneCircuitboardHelper methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>Register(string prefabName, bool blockConfigMode = false)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">Marks <code>prefabName</code> as a standalone circuitboard so vanilla patches treat it as operable without linked devices (and optionally block mode-screw config mode).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>IsRegistered(Motherboard board)</code></td>
+								<td data-label="Returns"><code>bool</code></td>
+								<td data-label="Behaviour">Returns <code>true</code> if <code>board</code> matches a registered standalone circuitboard prefab name.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+		</div>
+	</main>
+
+	<footer class="site-footer">
+		<div class="footer-inner">
+			<p>Stationeers Prefab Kit &middot; Namespace <code>Stationeers.PrefabKit</code> &middot; MIT Licence</p>
+		</div>
+	</footer>
+	<script defer src="./search-index.js"></script>
+	<script defer src="./search.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-core.min.js" data-manual></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-clike.min.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-csharp.min.js"></script>
+	<script defer src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-markup.min.js"></script>
+	<script>
+		document.addEventListener("DOMContentLoaded", function () {
+			if (!window.Prism) {
+				return;
+			}
+			document.querySelectorAll("td:first-child > code").forEach(function (el) {
+				if (!el.querySelector("a") && !el.className) {
+					el.className = "language-csharp";
+				}
+			});
+			Prism.highlightAll();
+		});
+	</script>
+</body>
+</html>

@@ -99,4 +99,39 @@ public sealed class PrefabLocalizationTests {
 		Assert.Null(Localization.SlotsName);
 		Assert.Null(Localization.FallbackSlotsName);
 	}
+
+	[Fact]
+	public void EnsureThingRegistered_DoesNotOverwriteExplicitEntry_AndReapplyAllRestoresAfterReload() {
+		PrefabLocalization.Reset();
+		ResetTables();
+
+		PrefabLocalization.RegisterThing(123, "MkII Card", "Explicit description.");
+		PrefabLocalization.EnsureThingRegistered(123, "Fallback Name", "Should not overwrite.");
+
+		Assert.Equal("MkII Card", Localization.ThingLocalized[123].PrefabName);
+		Assert.Equal("Explicit description.", Localization.ThingLocalized[123].Description);
+
+		// Simulate XML language reload wiping active tables.
+		ResetTables();
+		PrefabLocalization.ReapplyAll();
+
+		Assert.Equal("MkII Card", Localization.ThingLocalized[123].PrefabName);
+		Assert.Equal("Explicit description.", Localization.ThingLocalized[123].Description);
+
+		PrefabLocalization.Reset();
+	}
+
+	[Fact]
+	public void RegisterThingAndSlot_NullDisplayName_CoalescesToEmptyString() {
+		PrefabLocalization.Reset();
+		ResetTables();
+
+		PrefabLocalization.RegisterThing(55, null, null);
+		PrefabLocalization.RegisterSlot("SlotEmpty", null);
+
+		Assert.Equal(string.Empty, Localization.ThingLocalized[55].PrefabName);
+		Assert.Equal(string.Empty, Localization.SlotsName[Animator.StringToHash("SlotEmpty")]);
+
+		PrefabLocalization.Reset();
+	}
 }

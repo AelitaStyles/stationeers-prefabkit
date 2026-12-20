@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -10,7 +11,7 @@ using Object = UnityEngine.Object;
 namespace Stationeers.PrefabKit;
 
 /// <summary>
-/// Unity-free embedded asset pack loading <c>.glb</c> models, <c>.dds.gz</c>/<c>.dds</c>/<c>.png</c>
+/// Embedded asset pack loading <c>.glb</c> models, <c>.dds.gz</c>/<c>.dds</c>/<c>.png</c>
 /// textures, and <c>.wav</c> (PCM or IMA-ADPCM) audio clips directly from managed assembly resources.
 /// </summary>
 public sealed class EmbeddedAssetPack {
@@ -25,6 +26,7 @@ public sealed class EmbeddedAssetPack {
 	private readonly string _resourcePrefix;
 	private readonly List<ResourceEntry> _entries = new();
 	private readonly Dictionary<string, GameObject> _modelCache = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, Mesh> _bakedMeshCache = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, Texture2D> _textureCache = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, AudioClip> _audioCache = new(StringComparer.OrdinalIgnoreCase);
 	private readonly List<Object> _trackedObjects = new();
@@ -60,9 +62,39 @@ public sealed class EmbeddedAssetPack {
 	/// </summary>
 	public EmbeddedAssetPack(Assembly assembly, string resourcePrefix = null) {
 		_assembly = assembly;
-		_resourcePrefix = !string.IsNullOrEmpty(resourcePrefix)
-			? resourcePrefix
-			: (assembly != null ? assembly.GetName().Name + ".Assets." : string.Empty);
+		_resourcePrefix = ResolveResourcePrefix(assembly, resourcePrefix);
+	}
+
+	private static string ResolveResourcePrefix(Assembly assembly, string resourcePrefix) {
+		if (!string.IsNullOrEmpty(resourcePrefix)) {
+			return resourcePrefix;
+		}
+		return assembly != null ? assembly.GetName().Name + ".Assets." : string.Empty;
+	}
+
+	/// <summary>
+	/// Reads an embedded manifest resource from <paramref name="assembly"/> into a byte array,
+	/// or returns <c>null</c> if the resource does not exist.
+	/// </summary>
+	public static byte[] ReadEmbeddedResource(Assembly assembly, string resourceName) {
+		ReadEmbeddedResourceInto(assembly, resourceName, out byte[] data);
+		return data;
+	}
+
+	private static void ReadEmbeddedResourceInto(Assembly assembly, string resourceName, out byte[] data) {
+		data = null;
+		if (assembly == null || string.IsNullOrEmpty(resourceName)) return;
+		using Stream stream = assembly.GetManifestResourceStream(resourceName);
+		if (stream == null) return;
+
+		byte[] buffer = new byte[stream.Length];
+		int offset = 0;
+		while (offset < buffer.Length) {
+			int read = stream.Read(buffer, offset, buffer.Length - offset);
+			if (read <= 0) break;
+			offset += read;
+		}
+		data = buffer;
 	}
 
 	/// <summary>Returns <c>true</c> if any embedded resource matches <paramref name="candidates"/>.</summary>
@@ -88,7 +120,7 @@ public sealed class EmbeddedAssetPack {
 			return cached;
 		}
 
-		byte[] bytes = EmbeddedBundleLoader.ReadEmbeddedResource(_assembly, entry.ResourceName);
+		byte[] bytes = ReadEmbeddedResource(_assembly, entry.ResourceName);
 		if (bytes == null || bytes.Length == 0) {
 			return null;
 		}
@@ -103,13 +135,32 @@ public sealed class EmbeddedAssetPack {
 	}
 
 	/// <summary>
-	/// Resolves an embedded <c>.glb</c> model and returns its first <see cref="MeshFilter.sharedMesh"/>.
+	/// Resolves an embedded <c>.glb</c> model and returns its first mesh with any root-relative
+	/// node rotation, scale, and translation baked into the mesh vertices and normals.
 	/// </summary>
 	public Mesh LoadMesh(params string[] candidates) {
+		if (PrefabRegistryHelper.IsHeadless) {
+			return null;
+		}
+		EnsureIndexed();
+		if (!ResolveEntry(candidates, ModelExtensions, out ResourceEntry entry)) {
+			return null;
+		}
+		if (_bakedMeshCache.TryGetValue(entry.ResourceName, out Mesh cached) && cached != null) {
+			return cached;
+		}
+
 		GameObject model = LoadModel(candidates);
 		if (model == null) return null;
 		MeshFilter mf = model.GetComponentInChildren<MeshFilter>(true);
-		return mf != null ? mf.sharedMesh : null;
+		if (mf == null || mf.sharedMesh == null) return null;
+
+		Mesh mesh = GlbMeshTransformBaker.BakeToModelRoot(model.transform, mf.transform, mf.sharedMesh, out bool createdClone);
+		if (createdClone) {
+			_trackedObjects.Add(mesh);
+		}
+		_bakedMeshCache[entry.ResourceName] = mesh;
+		return mesh;
 	}
 
 	/// <summary>
@@ -130,28 +181,12 @@ public sealed class EmbeddedAssetPack {
 			return cached;
 		}
 
-		byte[] bytes = EmbeddedBundleLoader.ReadEmbeddedResource(_assembly, entry.ResourceName);
+		byte[] bytes = ReadEmbeddedResource(_assembly, entry.ResourceName);
 		if (bytes == null || bytes.Length == 0) {
 			return null;
 		}
 
-		Texture2D tex;
-		if (entry.Extension == ".dds.gz" || entry.Extension == ".dds") {
-			tex = DdsTextureLoader.LoadTexture(bytes, entry.FileStem);
-		} else {
-			tex = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain) {
-				name = entry.FileStem
-			};
-			if (!ImageConversion.LoadImage(tex, bytes, markNonReadable: false)) {
-				Object.Destroy(tex);
-				return null;
-			}
-			if (!readable && (tex.width & 3) == 0 && (tex.height & 3) == 0) {
-				tex.Compress(highQuality: true);
-			}
-			tex.Apply(updateMipmaps: mipChain, makeNoLongerReadable: !readable);
-		}
-
+		Texture2D tex = DecodeTexture(entry, bytes, mipChain, readable);
 		if (tex != null) {
 			tex.hideFlags = HideFlags.HideAndDontSave;
 			_textureCache[cacheKey] = tex;
@@ -163,6 +198,26 @@ public sealed class EmbeddedAssetPack {
 	/// <summary>Loads and caches an embedded texture with default mipmap and GPU-only settings.</summary>
 	public Texture2D LoadTexture(params string[] candidates) =>
 		LoadTexture(mipChain: true, readable: false, candidates);
+
+	private static Texture2D DecodeTexture(ResourceEntry entry, byte[] bytes, bool mipChain, bool readable) {
+		if (string.Equals(entry.Extension, ".dds.gz", StringComparison.OrdinalIgnoreCase)
+			|| string.Equals(entry.Extension, ".dds", StringComparison.OrdinalIgnoreCase)) {
+			return DdsTextureLoader.LoadTexture(bytes, entry.FileStem);
+		}
+
+		Texture2D tex = new(2, 2, TextureFormat.RGBA32, mipChain) {
+			name = entry.FileStem
+		};
+		if (!ImageConversion.LoadImage(tex, bytes, markNonReadable: false)) {
+			Object.Destroy(tex);
+			return null;
+		}
+		if (!readable && (tex.width & 3) == 0 && (tex.height & 3) == 0) {
+			tex.Compress(highQuality: true);
+		}
+		tex.Apply(updateMipmaps: mipChain, makeNoLongerReadable: !readable);
+		return tex;
+	}
 
 	/// <summary>
 	/// Decodes and caches an embedded <c>.wav</c> (PCM or IMA-ADPCM) audio clip synchronously.
@@ -180,7 +235,7 @@ public sealed class EmbeddedAssetPack {
 			return cached;
 		}
 
-		byte[] bytes = EmbeddedBundleLoader.ReadEmbeddedResource(_assembly, entry.ResourceName);
+		byte[] bytes = ReadEmbeddedResource(_assembly, entry.ResourceName);
 		if (bytes == null || bytes.Length == 0) {
 			return null;
 		}
@@ -205,6 +260,7 @@ public sealed class EmbeddedAssetPack {
 	/// </summary>
 	public void Unload() {
 		_modelCache.Clear();
+		_bakedMeshCache.Clear();
 		_textureCache.Clear();
 		_audioCache.Clear();
 
@@ -298,33 +354,43 @@ public sealed class EmbeddedAssetPack {
 			int lastSlash = stem.LastIndexOf('/');
 			string bareStem = lastSlash >= 0 ? stem.Substring(lastSlash + 1) : stem;
 
-			// Pass 1: exact relative path or stem path match.
-			for (int i = 0; i < _entries.Count; i++) {
-				ResourceEntry entry = _entries[i];
-				if (requiredExtension != null && !string.Equals(entry.Extension, requiredExtension, StringComparison.OrdinalIgnoreCase)) {
-					continue;
-				}
-				if (string.Equals(entry.NormalizedRelativePath, norm, StringComparison.OrdinalIgnoreCase)
-					|| string.Equals(entry.StemPath, stem, StringComparison.OrdinalIgnoreCase)) {
-					matched = entry;
-					return true;
-				}
-			}
-
-			// Pass 2: case-insensitive filename stem match.
-			for (int i = 0; i < _entries.Count; i++) {
-				ResourceEntry entry = _entries[i];
-				if (requiredExtension != null && !string.Equals(entry.Extension, requiredExtension, StringComparison.OrdinalIgnoreCase)) {
-					continue;
-				}
-				if (string.Equals(entry.FileStem, bareStem, StringComparison.OrdinalIgnoreCase)) {
-					matched = entry;
-					return true;
-				}
+			if (TryMatchExact(norm, stem, requiredExtension, out matched)
+				|| TryMatchFileStem(bareStem, requiredExtension, out matched)) {
+				return true;
 			}
 		}
 		return false;
 	}
+
+	private bool TryMatchExact(string norm, string stem, string requiredExtension, out ResourceEntry matched) {
+		for (int i = 0; i < _entries.Count; i++) {
+			ResourceEntry entry = _entries[i];
+			if (!MatchesExtension(entry, requiredExtension)) continue;
+			if (string.Equals(entry.NormalizedRelativePath, norm, StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(entry.StemPath, stem, StringComparison.OrdinalIgnoreCase)) {
+				matched = entry;
+				return true;
+			}
+		}
+		matched = default;
+		return false;
+	}
+
+	private bool TryMatchFileStem(string bareStem, string requiredExtension, out ResourceEntry matched) {
+		for (int i = 0; i < _entries.Count; i++) {
+			ResourceEntry entry = _entries[i];
+			if (!MatchesExtension(entry, requiredExtension)) continue;
+			if (string.Equals(entry.FileStem, bareStem, StringComparison.OrdinalIgnoreCase)) {
+				matched = entry;
+				return true;
+			}
+		}
+		matched = default;
+		return false;
+	}
+
+	private static bool MatchesExtension(ResourceEntry entry, string requiredExtension) =>
+		requiredExtension == null || string.Equals(entry.Extension, requiredExtension, StringComparison.OrdinalIgnoreCase);
 
 	private static string NormalizePath(string path) =>
 		path.Replace('\\', '/').TrimStart('/');

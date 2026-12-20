@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using Assets.Scripts;
 using Assets.Scripts.Objects;
+using HarmonyLib;
 using Reagents;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -47,13 +48,7 @@ public static class PrefabCloneHelper {
 
 			configure?.Invoke(clone);
 
-			if (Prefab.PrefabsGameObject != null) {
-				cloneGo.transform.SetParent(Prefab.PrefabsGameObject.transform, false);
-			} else {
-				cloneGo.transform.SetParent(null, false);
-				Object.DontDestroyOnLoad(cloneGo);
-			}
-
+			ReparentPrefab(cloneGo);
 			return clone;
 		} finally {
 			Object.DestroyImmediate(tempRoot);
@@ -98,49 +93,58 @@ public static class PrefabCloneHelper {
 			newComp.PrefabHash = Animator.StringToHash(prefabName);
 			newComp._originalPrefab = newComp;
 
-			if (newComp.Interactables != null) {
-				foreach (Interactable interactable in newComp.Interactables) {
-					if (interactable != null) {
-						interactable.Parent = newComp;
-					}
-				}
-			}
-
-			if (newComp.Slots != null) {
-				foreach (Slot slot in newComp.Slots) {
-					if (slot != null) {
-						slot.Parent = newComp;
-					}
-				}
-			}
-
+			RebindParentReferences(newComp);
 			Object.DestroyImmediate(oldComp);
 
 			configure?.Invoke(newComp);
 
-			if (Prefab.PrefabsGameObject != null) {
-				cloneGo.transform.SetParent(Prefab.PrefabsGameObject.transform, false);
-			} else {
-				cloneGo.transform.SetParent(null, false);
-				Object.DontDestroyOnLoad(cloneGo);
-			}
-
+			ReparentPrefab(cloneGo);
 			return newComp;
 		} finally {
 			Object.DestroyImmediate(tempRoot);
 		}
 	}
 
+	private static void RebindParentReferences(Thing target) {
+		if (target.Interactables != null) {
+			for (int i = 0; i < target.Interactables.Count; i++) {
+				if (target.Interactables[i] != null) {
+					target.Interactables[i].Parent = target;
+				}
+			}
+		}
+
+		if (target.Slots != null) {
+			for (int i = 0; i < target.Slots.Count; i++) {
+				if (target.Slots[i] != null) {
+					target.Slots[i].Parent = target;
+				}
+			}
+		}
+	}
+
+	/// <summary>Moves a freshly cloned prefab under <see cref="Prefab.PrefabsGameObject"/>, or marks it persistent if unavailable.</summary>
+	private static void ReparentPrefab(GameObject cloneGo) {
+		if (Prefab.PrefabsGameObject != null) {
+			cloneGo.transform.SetParent(Prefab.PrefabsGameObject.transform, false);
+		} else {
+			cloneGo.transform.SetParent(null, false);
+			Object.DontDestroyOnLoad(cloneGo);
+		}
+	}
+
+	/// <summary>Copies shared instance fields along the common base hierarchy between <paramref name="source"/> and <paramref name="target"/>.</summary>
 	private static void CopySharedFields(Component source, Component target) {
 		Type commonBase = FindCommonBaseType(source.GetType(), target.GetType());
 		if (commonBase == null) {
 			return;
 		}
 
-		const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 		for (Type t = commonBase; t != null && t != typeof(MonoBehaviour) && t != typeof(Behaviour) && t != typeof(Component); t = t.BaseType) {
-			foreach (FieldInfo field in t.GetFields(flags)) {
-				if (field.IsInitOnly || field.IsLiteral) {
+			List<FieldInfo> fields = AccessTools.GetDeclaredFields(t);
+			for (int i = 0; i < fields.Count; i++) {
+				FieldInfo field = fields[i];
+				if (field.IsStatic || field.IsInitOnly || field.IsLiteral) {
 					continue;
 				}
 				try {
@@ -152,6 +156,7 @@ public static class PrefabCloneHelper {
 		}
 	}
 
+	/// <summary>Returns the most-derived base type shared by <paramref name="a"/> and <paramref name="b"/>.</summary>
 	private static Type FindCommonBaseType(Type a, Type b) {
 		HashSet<Type> ancestors = new();
 		for (Type t = a; t != null; t = t.BaseType) {
@@ -192,24 +197,18 @@ public static class PrefabCloneHelper {
 			return null;
 		}
 
-		GameObject go = Object.Instantiate(source.gameObject, Prefab.PrefabsGameObject.transform);
-		go.name = prefabName;
-
-		T cloned = go.GetComponent<T>();
+		T cloned = CloneDormant(source, prefabName, clone => {
+			clone.PrefabHash = prefabHash;
+			clone.CustomName = displayName;
+			configure?.Invoke(clone);
+		});
 		if (cloned == null) {
-			Object.DestroyImmediate(go);
 			return null;
 		}
 
-		cloned.PrefabName = prefabName;
-		cloned.PrefabHash = prefabHash;
-		cloned.CustomName = displayName;
-
-		configure?.Invoke(cloned);
-
 		if (!PrefabRegistryHelper.IsHeadless) {
 			if (targetAccentHue.HasValue) {
-				PrefabTextureHelper.ApplyPcbAccentRecolour(go, targetAccentHue.Value);
+				PrefabTextureHelper.ApplyPcbAccentRecolour(cloned.gameObject, targetAccentHue.Value);
 			}
 			Sprite thumb = PrefabThumbnailRenderer.RenderSprite(
 				cloned,
@@ -251,7 +250,10 @@ public static class PrefabCloneHelper {
 	public static void Reset() {
 		PrefabThumbnailRenderer.Reset();
 		PrefabTextureHelper.Reset();
+		SwatchPaletteSampler.Reset();
 		PrefabMaterialHelper.Reset();
+		PrefabClothingHelper.Reset();
+		PrefabMeshNormalRepair.Reset();
 		PrefabRegistryHelper.Reset();
 	}
 }
