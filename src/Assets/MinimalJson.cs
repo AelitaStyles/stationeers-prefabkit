@@ -25,14 +25,19 @@ internal static class MinimalJson {
 		return value;
 	}
 
+	/// <summary>Recursive-descent JSON token reader bounded to <see cref="MaxDepth"/> nesting levels.</summary>
 	private sealed class Parser {
+		private const int MaxDepth = 64;
 		private readonly string _s;
 		private int _pos;
+		private int _depth;
 
+		/// <summary>Initialises a parser over <paramref name="s"/>.</summary>
 		public Parser(string s) {
 			_s = s;
 		}
 
+		/// <summary>Parses and returns the next JSON value from the current cursor position.</summary>
 		public object ReadValue() {
 			SkipWhitespace();
 			if (_pos >= _s.Length) {
@@ -52,6 +57,7 @@ internal static class MinimalJson {
 			};
 		}
 
+		/// <summary>Advances the cursor past any leading JSON whitespace characters.</summary>
 		public void SkipWhitespace() {
 			while (_pos < _s.Length) {
 				char c = _s[_pos];
@@ -64,10 +70,12 @@ internal static class MinimalJson {
 		}
 
 		private Dictionary<string, object> ReadObject() {
+			EnterContainer();
 			_pos++; // '{'
 			Dictionary<string, object> dict = new(StringComparer.Ordinal);
 			SkipWhitespace();
 			if (TryConsume('}')) {
+				_depth--;
 				return dict;
 			}
 
@@ -75,9 +83,16 @@ internal static class MinimalJson {
 				ReadObjectProperty(dict);
 				SkipWhitespace();
 				if (TryConsume('}')) {
+					_depth--;
 					return dict;
 				}
 				ExpectChar(',', "or '}'");
+			}
+		}
+
+		private void EnterContainer() {
+			if (++_depth > MaxDepth) {
+				throw new FormatException($"JSON nesting depth exceeded maximum ({MaxDepth}).");
 			}
 		}
 
@@ -111,10 +126,12 @@ internal static class MinimalJson {
 		}
 
 		private List<object> ReadArray() {
+			EnterContainer();
 			_pos++; // '['
 			List<object> list = new();
 			SkipWhitespace();
 			if (TryConsume(']')) {
+				_depth--;
 				return list;
 			}
 
@@ -122,6 +139,7 @@ internal static class MinimalJson {
 				list.Add(ReadValue());
 				SkipWhitespace();
 				if (TryConsume(']')) {
+					_depth--;
 					return list;
 				}
 				ExpectChar(',', "or ']'");

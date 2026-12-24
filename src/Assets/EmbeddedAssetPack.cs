@@ -34,6 +34,7 @@ public sealed class EmbeddedAssetPack {
 	private GameObject _templateHost;
 	private bool _indexed;
 
+	/// <summary>Indexed metadata for a single embedded asset resource.</summary>
 	private readonly struct ResourceEntry {
 		public readonly string ResourceName;
 		public readonly string NormalizedRelativePath;
@@ -164,10 +165,57 @@ public sealed class EmbeddedAssetPack {
 	}
 
 	/// <summary>
-	/// Loads and caches an embedded texture, preferring pre-compressed <c>.dds.gz</c>/<c>.dds</c>
-	/// and falling back to <c>.png</c> (with runtime DXT compression when <paramref name="readable"/> is <c>false</c>).
+	/// Resolves a specific named child mesh from a multi-object embedded <c>.glb</c> model
+	/// with its root-relative node transform baked into the mesh vertices and normals.
 	/// </summary>
-	public Texture2D LoadTexture(bool mipChain = true, bool readable = false, params string[] candidates) {
+	public Mesh LoadNamedMesh(string modelStem, string nodeName) {
+		if (PrefabRegistryHelper.IsHeadless || string.IsNullOrEmpty(modelStem) || string.IsNullOrEmpty(nodeName)) {
+			return null;
+		}
+		EnsureIndexed();
+		if (!ResolveEntry(new[] { modelStem }, ModelExtensions, out ResourceEntry entry)) {
+			return null;
+		}
+
+		string cacheKey = $"{entry.ResourceName}#{nodeName}";
+		if (_bakedMeshCache.TryGetValue(cacheKey, out Mesh cached) && cached != null) {
+			return cached;
+		}
+
+		GameObject model = LoadModel(modelStem);
+		MeshFilter mf = FindNamedMeshFilter(model, nodeName);
+		if (mf == null) {
+			return null;
+		}
+
+		Mesh mesh = GlbMeshTransformBaker.BakeToModelRoot(model.transform, mf.transform, mf.sharedMesh, out bool createdClone);
+		if (createdClone) {
+			_trackedObjects.Add(mesh);
+		}
+		_bakedMeshCache[cacheKey] = mesh;
+		return mesh;
+	}
+
+	private static MeshFilter FindNamedMeshFilter(GameObject model, string nodeName) {
+		if (model == null) {
+			return null;
+		}
+		MeshFilter[] filters = model.GetComponentsInChildren<MeshFilter>(includeInactive: true);
+		for (int i = 0; i < filters.Length; i++) {
+			MeshFilter mf = filters[i];
+			if (mf != null && mf.sharedMesh != null
+				&& string.Equals(mf.gameObject.name, nodeName, StringComparison.OrdinalIgnoreCase)) {
+				return mf;
+			}
+		}
+		return null;
+	}
+
+	/// <summary>Loads and caches an embedded texture with default mipmap and GPU-only settings.</summary>
+	public Texture2D LoadTexture(params string[] candidates) =>
+		LoadTextureCore(mipChain: true, readable: false, linear: false, candidates);
+
+	private Texture2D LoadTextureCore(bool mipChain, bool readable, bool linear, string[] candidates) {
 		if (PrefabRegistryHelper.IsHeadless) {
 			return null;
 		}
@@ -176,7 +224,7 @@ public sealed class EmbeddedAssetPack {
 			return null;
 		}
 
-		string cacheKey = $"{entry.ResourceName}|{(mipChain ? '1' : '0')}|{(readable ? '1' : '0')}";
+		string cacheKey = BuildTextureCacheKey(entry.ResourceName, mipChain, readable, linear);
 		if (_textureCache.TryGetValue(cacheKey, out Texture2D cached) && cached != null) {
 			return cached;
 		}
@@ -186,7 +234,7 @@ public sealed class EmbeddedAssetPack {
 			return null;
 		}
 
-		Texture2D tex = DecodeTexture(entry, bytes, mipChain, readable);
+		Texture2D tex = DecodeTexture(entry, bytes, mipChain, readable, linear);
 		if (tex != null) {
 			tex.hideFlags = HideFlags.HideAndDontSave;
 			_textureCache[cacheKey] = tex;
@@ -195,17 +243,18 @@ public sealed class EmbeddedAssetPack {
 		return tex;
 	}
 
-	/// <summary>Loads and caches an embedded texture with default mipmap and GPU-only settings.</summary>
-	public Texture2D LoadTexture(params string[] candidates) =>
-		LoadTexture(mipChain: true, readable: false, candidates);
+	private static string BuildTextureCacheKey(string resourceName, bool mipChain, bool readable, bool linear) {
+		int flags = (mipChain ? 1 : 0) | (readable ? 2 : 0) | (linear ? 4 : 0);
+		return $"{resourceName}|{flags}";
+	}
 
-	private static Texture2D DecodeTexture(ResourceEntry entry, byte[] bytes, bool mipChain, bool readable) {
+	private static Texture2D DecodeTexture(ResourceEntry entry, byte[] bytes, bool mipChain, bool readable, bool linear) {
 		if (string.Equals(entry.Extension, ".dds.gz", StringComparison.OrdinalIgnoreCase)
 			|| string.Equals(entry.Extension, ".dds", StringComparison.OrdinalIgnoreCase)) {
-			return DdsTextureLoader.LoadTexture(bytes, entry.FileStem);
+			return DdsTextureLoader.LoadTexture(bytes, entry.FileStem, linear);
 		}
 
-		Texture2D tex = new(2, 2, TextureFormat.RGBA32, mipChain) {
+		Texture2D tex = new(2, 2, TextureFormat.RGBA32, mipChain, linear) {
 			name = entry.FileStem
 		};
 		if (!ImageConversion.LoadImage(tex, bytes, markNonReadable: false)) {
@@ -275,16 +324,6 @@ public sealed class EmbeddedAssetPack {
 			Object.Destroy(_templateHost);
 			_templateHost = null;
 		}
-	}
-
-	internal bool TryResolveResourceName(string[] candidates, string[] preferredExtensions, out string resourceName) {
-		EnsureIndexed();
-		if (ResolveEntry(candidates, preferredExtensions, out ResourceEntry entry)) {
-			resourceName = entry.ResourceName;
-			return true;
-		}
-		resourceName = null;
-		return false;
 	}
 
 	private GameObject EnsureTemplateHost() {

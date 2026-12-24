@@ -5,7 +5,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="color-scheme" content="light dark">
 	<title>Prefabs | Stationeers Prefab Kit</title>
-	<meta name="description" content="API reference for PrefabCloneHelper, PrefabRegistryHelper, and PrefabKitRetirer in Stationeers Prefab Kit.">
+	<meta name="description" content="API reference for PrefabCloneHelper, PrefabRegistryHelper, CircuitboardPrefabRegistrar, StandaloneCircuitboardHelper, FirmwareDiskPrefabHelper, PrefabSlotHelper, PrefabClothingHelper, LogicUnitPrefabBuilder, LogicUnitFaceLayout, and LogicUnitVectorFont in Stationeers Prefab Kit.">
 	<link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -32,7 +32,14 @@
 			<ul>
 				<li><a href="#prefab-clone-helper"><code>PrefabCloneHelper</code></a></li>
 				<li><a href="#prefab-registry-helper"><code>PrefabRegistryHelper</code></a></li>
-				<li><a href="#prefab-kit-retirer"><code>PrefabKitRetirer</code></a></li>
+				<li><a href="#circuitboard-prefab-registrar"><code>CircuitboardPrefabRegistrar&lt;TBoard&gt;</code></a></li>
+				<li><a href="#standalone-circuitboard-helper"><code>StandaloneCircuitboardHelper</code></a></li>
+				<li><a href="#firmware-disk-prefab-helper"><code>FirmwareDiskPrefabHelper</code></a></li>
+				<li><a href="#prefab-slot-helper"><code>PrefabSlotHelper</code></a></li>
+				<li><a href="#prefab-clothing-helper"><code>PrefabClothingHelper</code></a></li>
+				<li><a href="#logic-unit-prefab-builder"><code>LogicUnitPrefabBuilder</code></a></li>
+				<li><a href="#logic-unit-face-layout"><code>LogicUnitFaceLayout</code></a></li>
+				<li><a href="#logic-unit-vector-font"><code>LogicUnitVectorFont</code></a></li>
 			</ul>
 		</aside>
 
@@ -40,17 +47,21 @@
 			<section class="page-intro">
 				<h1>Prefabs</h1>
 				<p class="lead">
-					Clone vanilla <code>DynamicThing</code> and <code>MultiConstructor</code> prefabs, register them in
-					Stationeers' prefab and fabricator tables, swap meshes, fit bounds, and retire superseded kits.
+					Clone vanilla items, kits, structures, circuitboards, firmware disks, and worn clothing across
+					<code>src/Cloning/</code>, <code>src/Prefabs/</code>, and <code>src/LogicUnits/</code>; register
+					prefabs, wire slots, hinged doors, and connections; and build programmatic logic units with 3D
+					vector faceplates.
 				</p>
 			</section>
 
 			<section aria-labelledby="prefab-clone-helper">
 				<h2 id="prefab-clone-helper"><code>PrefabCloneHelper</code></h2>
-				<p class="decl">public static class PrefabCloneHelper &middot; Stationeers.PrefabKit</p>
+				<p class="decl">public static class PrefabCloneHelper &middot; Stationeers.PrefabKit &middot; src/Cloning/PrefabCloneHelper.cs</p>
 				<p>
-					Clones a vanilla <code>DynamicThing</code> under <code>Prefab.PrefabsGameObject</code>, applies
-					optional PCB HSV accent recolouring and a 3D thumbnail on clients, and registers it as craftable.
+					Clones vanilla <code>Thing</code> and <code>DynamicThing</code> prefabs under an inactive temporary
+					root so <code>Awake()</code> stays dormant during configuration, preserves <code>activeSelf</code>
+					so spawned instances wake normally, applies optional PCB HSV accent recolouring and 3D thumbnails
+					on clients, and disposes tracked caches via <code>Reset()</code>.
 				</p>
 
 				<div tabindex="0" role="region" aria-labelledby="clone-helper-caption" class="table-wrapper">
@@ -71,7 +82,8 @@
 									Clones <code>source</code> under an inactive temporary parent so <code>Awake()</code> stays
 									dormant during <code>configure</code>, keeping <code>activeSelf</code> matching vanilla,
 									setting <code>PrefabName</code>, <code>PrefabHash</code>, and <code>_originalPrefab</code>,
-									then reparenting under <code>Prefab.PrefabsGameObject</code>.
+									then reparenting under <code>Prefab.PrefabsGameObject</code> (or marking persistent via
+									<code>DontDestroyOnLoad</code> if unavailable).
 								</td>
 							</tr>
 							<tr>
@@ -79,9 +91,11 @@
 								<td data-label="Returns"><code>TTarget</code></td>
 								<td data-label="Behaviour">
 									Dormant-clones <code>source</code>, adds <code>TTarget</code>, copies all shared instance
-									fields up the common base hierarchy, rebinds <code>Interactables[*].Parent</code> and
-									<code>Slots[*].Parent</code>, destroys the old <code>TSource</code> component, and invokes
-									<code>configure</code>.
+									fields up the common base hierarchy, rebinds <code>Interactables[*].Parent</code>,
+									<code>Interactables[*].AssociatedAudioEvents[*].Parent</code>,
+									<code>AudioEvents[*].Parent</code>, <code>Slots[*].Parent</code>, and
+									<code>SmallGrid.OpenEnds[*].Parent</code>, destroys the old <code>TSource</code> component,
+									and invokes <code>configure</code>.
 								</td>
 							</tr>
 							<tr>
@@ -97,7 +111,18 @@
 									<code>softShadows: false</code>, <code>ambientLight: (0.24, 0.25, 0.28)</code>), falling
 									back to <code>source.Thumbnail</code>. Registers via
 									<code>PrefabRegistryHelper.RegisterCraftableDynamicThing</code>. Returns <code>null</code>
-									if the source prefab is missing.
+									if the source prefab or <code>Prefab.PrefabsGameObject</code> is missing.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>CloneAndRegisterWithSwap&lt;TSource, TTarget&gt;(string sourceName, string prefabName, int prefabHash, string displayName, float? targetAccentHue, string thumbnailName, out Sprite generatedThumbnail, Action&lt;TTarget&gt; configure = null, MachineTier tier = MachineTier.TierOne, Vector3? thumbnailViewDir = null, float thumbnailRollDeg = 0f, int thumbnailSize = 256) where TSource : DynamicThing where TTarget : DynamicThing</code></td>
+								<td data-label="Returns"><code>TTarget</code></td>
+								<td data-label="Behaviour">
+									Component-swapping equivalent of <code>CloneAndRegister</code>: finds
+									<code>sourceName</code> as <code>TSource</code>, runs
+									<code>CloneDormantWithSwap&lt;TSource, TTarget&gt;</code>, sets <code>PrefabHash</code> and
+									<code>CustomName</code>, applies optional PCB accent recolour and 3D thumbnail rendering on
+									clients, and registers via <code>PrefabRegistryHelper.RegisterCraftableDynamicThing</code>.
 								</td>
 							</tr>
 							<tr>
@@ -122,9 +147,10 @@
 								<td data-label="Behaviour">
 									Resets <code>PrefabThumbnailRenderer</code>, <code>PrefabTextureHelper</code>,
 									<code>SwatchPaletteSampler</code>, <code>PrefabMaterialHelper</code>,
-									<code>PrefabClothingHelper</code>, <code>PrefabMeshNormalRepair</code>, and
-									<code>PrefabRegistryHelper</code>. Call in a <code>Prefab.Clear</code> postfix (or
-									<code>ModLifecycle.OnClearPrefabs</code>).
+									<code>PrefabClothingHelper</code>, <code>PrefabMeshNormalRepair</code>,
+									<code>MeshPlaneSplitter</code>, <code>LogicUnitPrefabBuilder</code>, detached blueprints in
+									<code>PrefabStructureHelper</code>, and <code>PrefabRegistryHelper</code>. Call in a
+									<code>Prefab.Clear</code> postfix (or <code>ModLifecycle.OnClearPrefabs</code>).
 								</td>
 							</tr>
 						</tbody>
@@ -149,11 +175,13 @@
 
 			<section aria-labelledby="prefab-registry-helper">
 				<h2 id="prefab-registry-helper"><code>PrefabRegistryHelper</code></h2>
-				<p class="decl">public static class PrefabRegistryHelper &middot; Stationeers.PrefabKit</p>
+				<p class="decl">public static class PrefabRegistryHelper &middot; Stationeers.PrefabKit &middot; src/Cloning/PrefabRegistryHelper.cs</p>
 				<p>
-					Registration and geometry helpers for items, kits, and structures: headless detection,
-					<code>WorldManager.SourcePrefabs</code>, <code>DynamicThing.DynamicThingPrefabs</code>,
-					<code>InputPrefabs</code>, mesh stripping, build states, renderers, and collider/bounds fitting.
+					Registration, structure setup, and geometry facade (backed by internal
+					<code>PrefabRegistrationCore</code>, <code>PrefabStructureHelper</code>, and
+					<code>PrefabGeometryHelper</code>): headless detection, <code>WorldManager.SourcePrefabs</code>,
+					<code>DynamicThing.DynamicThingPrefabs</code>, <code>InputPrefabs</code>, mesh and visual
+					stripping, build states, renderers, <code>SmallGrid</code> connections, and collider/bounds fitting.
 				</p>
 
 				<div tabindex="0" role="region" aria-labelledby="registry-helper-caption" class="table-wrapper">
@@ -249,9 +277,19 @@
 								<td data-label="Returns"><code>void</code></td>
 								<td data-label="Behaviour">
 									Destroys (<code>DestroyImmediate</code>) <code>MeshRenderer</code>, paired
-									<code>MeshFilter</code>, and optionally <code>LODGroup</code> components beneath
-									<code>root</code> (including inactive children), skipping transforms matched by
-									<code>exclude</code>.
+									<code>MeshFilter</code>, paired <code>TextMesh</code>, and optionally <code>LODGroup</code>
+									components beneath <code>root</code> (including inactive children), skipping transforms
+									matched by <code>exclude</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>StripVanillaVisualsAndTriggers(Thing prefab)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Strips all vanilla <code>TMP_Text</code>, <code>Canvas</code>, <code>SpriteRenderer</code>,
+									meshes, <code>LODGroup</code>s, and <code>Collider</code>s under <code>prefab</code>, clears
+									<code>prefab.Interactables</code>, and destroys any child transforms whose name contains
+									<code>"ConnectionTrigger"</code> before attaching a custom GLB model.
 								</td>
 							</tr>
 							<tr>
@@ -286,6 +324,16 @@
 									named trigger child under <code>target</code> (activating it and binding its
 									<code>Collider</code>), preserving <code>source.OpenEnds[0]</code>'s connection type and
 									role when available. Returns <code>true</code> if the trigger child was found.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>AddOpenEnd(SmallGrid target, string triggerChildName, NetworkType connectionType, ConnectionRole role = ConnectionRole.None, float fallbackTriggerRadius = 0.15f)</code></td>
+								<td data-label="Returns"><code>bool</code></td>
+								<td data-label="Behaviour">
+									Appends a <code>Connection</code> to <code>target.OpenEnds</code> bound to a descendant
+									matching <code>triggerChildName</code> (case-insensitively), activating it and adding a
+									trigger <code>SphereCollider</code> of <code>fallbackTriggerRadius</code> if no collider is
+									present. Returns <code>true</code> if the trigger child was found.
 								</td>
 							</tr>
 							<tr>
@@ -355,18 +403,28 @@
 								<td data-label="Returns"><code>bool</code></td>
 								<td data-label="Behaviour">
 									Computes combined local bounds of all <code>MeshFilter</code>s under
-									<code>modelRoot</code> relative to <code>target.transform</code>, optionally strips
-									non-trigger <code>MeshCollider</code>s, updates (or adds) <code>target</code>'s primary
-									non-trigger <code>BoxCollider</code>, and sets <code>target.Bounds</code>. Returns
-									<code>true</code> if any mesh contributed bounds.
+									<code>modelRoot</code> relative to <code>target.transform</code>, optionally strips extra
+									non-trigger colliders, updates (or adds) <code>target</code>'s primary non-trigger
+									<code>BoxCollider</code>, sets <code>target.Bounds</code>, and refreshes interactable bounds
+									via <code>RefreshInteractableBounds</code>. Returns <code>true</code> if any mesh
+									contributed bounds.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>RefreshInteractableBounds(Thing target)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Calls <code>CacheBounds()</code> on every entry in <code>target.Interactables</code>. Use
+									after resizing or repositioning interactable colliders.
 								</td>
 							</tr>
 							<tr>
 								<td data-label="Member"><code>ReplaceBlueprintMesh(Thing target, Thing source, GameObject modelRoot = null)</code></td>
 								<td data-label="Returns"><code>void</code></td>
 								<td data-label="Behaviour">
-									Clones <code>source.Blueprint</code>, keeps it inactive under
-									<code>Prefab.PrefabsGameObject</code>, and swaps its mesh to the first
+									Clones <code>source.Blueprint</code> under an inactive temp root, keeps it parented under
+									<code>Prefab.PrefabsGameObject</code> (or tracked for disposal on
+									<code>PrefabCloneHelper.Reset()</code> if detached), and swaps its mesh to the first
 									<code>MeshFilter</code> under <code>modelRoot</code> (or <code>target</code>). No-op on
 									headless servers.
 								</td>
@@ -440,8 +498,8 @@
 						<code>RegisterCraftableDynamicThing</code> handles both via <code>EnsureInputPrefabsEntry</code>.
 						If thumbnails are rendered later, call
 						<code>PrefabRegistryHelper.SyncInputPrefabsThumbnail(prefab)</code> or
-						<code>PrefabThumbnailRenderer.SyncAllInputPrefabsThumbnails()</code> once
-						<code>InputPrefabs</code> is ready.
+						<a href="./textures-thumbnails.html#prefab-thumbnail-renderer"><code>PrefabThumbnailRenderer.SyncAllInputPrefabsThumbnails()</code></a>
+						once <code>InputPrefabs</code> is ready.
 					</p>
 				</div>
 
@@ -473,17 +531,19 @@ PrefabRegistryHelper.RegisterStructurePrefab(myStructure);
 PrefabRegistryHelper.RegisterCraftableDynamicThing(myKit, MachineTier.TierOne);</code></pre>
 			</section>
 
-			<section aria-labelledby="prefab-kit-retirer">
-				<h2 id="prefab-kit-retirer"><code>PrefabKitRetirer</code></h2>
-				<p class="decl">public static class PrefabKitRetirer &middot; Stationeers.PrefabKit</p>
+			<section aria-labelledby="circuitboard-prefab-registrar">
+				<h2 id="circuitboard-prefab-registrar"><code>CircuitboardPrefabRegistrar&lt;TBoard&gt;</code></h2>
+				<p class="decl">public sealed class CircuitboardPrefabRegistrar&lt;TBoard&gt; where TBoard : Component &middot; Stationeers.PrefabKit &middot; src/Prefabs/CircuitboardPrefabRegistrar.cs</p>
 				<p>
-					Hides superseded kits and prefabs from the Creative Spawn Menu, fabricators, and Stationpedia while
-					keeping them registered so existing saves still load.
+					Turnkey lifecycle registrar that clones vanilla <code>CircuitboardGasDisplay</code> into a custom
+					standalone circuitboard prefab, shifts its PCB accent hue, attaches your <code>TBoard</code>
+					component, registers suppression with <code>StandaloneCircuitboardHelper</code>, registers
+					localisation, and injects its Electronics Printer recipe.
 				</p>
 
-				<div tabindex="0" role="region" aria-labelledby="kit-retirer-caption" class="table-wrapper">
+				<div tabindex="0" role="region" aria-labelledby="cb-registrar-caption" class="table-wrapper">
 					<table>
-						<caption id="kit-retirer-caption">PrefabKitRetirer constants and methods</caption>
+						<caption id="cb-registrar-caption">CircuitboardPrefabRegistrar&lt;TBoard&gt; members</caption>
 						<thead>
 							<tr>
 								<th scope="col">Member</th>
@@ -493,72 +553,621 @@ PrefabRegistryHelper.RegisterCraftableDynamicThing(myKit, MachineTier.TierOne);<
 						</thead>
 						<tbody>
 							<tr>
-								<td data-label="Member"><code>const string NotSpawnableTag</code></td>
+								<td data-label="Member"><code>string PrefabName { get; }</code></td>
 								<td data-label="Returns"><code>string</code></td>
+								<td data-label="Behaviour">Prefab identifier registered in Stationeers' prefab table.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>CircuitboardPrefabRegistrar(string prefabName, string displayName, string description, float? pcbAccentHue = null, string thumbnailName = null, MachineTier tier = MachineTier.TierOne, Func&lt;Recipe&gt; recipeFactory = null, bool blockConfigMode = false, Action&lt;string&gt; logInfo = null, Action&lt;string&gt; logError = null)</code></td>
+								<td data-label="Returns">Constructor</td>
 								<td data-label="Behaviour">
-									Unity tag value <code>"NotSpawnable"</code> used by Stationeers to exclude prefabs from
-									spawn and inventory lists.
+									Configures a registrar for <code>prefabName</code>. When <code>recipeFactory</code> is
+									<code>null</code>, uses a default Electronics Printer recipe (5 s, 500 J energy, 2 g Gold,
+									2 g Copper, 2 g Silicon).
 								</td>
 							</tr>
 							<tr>
-								<td data-label="Member"><code>RetireKit(MultiConstructor retiredKit, MultiConstructor replacementKit = null, params DynamicThingRecipeComparable[] fabricators)</code></td>
+								<td data-label="Member"><code>Register()</code></td>
 								<td data-label="Returns"><code>void</code></td>
 								<td data-label="Behaviour">
-									Tags <code>retiredKit</code> as <code>NotSpawnable</code>, hides it in Stationpedia,
-									removes it from spawn and fabricator menus, strips its recipe from any given
-									<code>fabricators</code> (refreshing modified lists), and rebinds Stationpedia constructor
-									lookups for its constructables to <code>replacementKit</code>.
+									Registers standalone suppression via <code>StandaloneCircuitboardHelper.Register</code>,
+									registers localisation, clones <code>CircuitboardGasDisplay</code> with
+									<code>TBoard</code> attached (idempotent if already present), renders a 3D thumbnail on
+									clients, and injects the Electronics Printer recipe.
 								</td>
 							</tr>
 							<tr>
-								<td data-label="Member"><code>TagAsNotSpawnable(Thing prefab)</code></td>
+								<td data-label="Member"><code>EnsureRecipesRegistered()</code></td>
 								<td data-label="Returns"><code>void</code></td>
 								<td data-label="Behaviour">
-									Sets <code>tag = NotSpawnableTag</code> and <code>HideInStationpedia = true</code> on
-									<code>prefab</code> and any matching entries in <code>WorldManager.Instance.SourcePrefabs</code>.
+									Reapplies localisation, ensures the Electronics Printer recipe is present after XML data
+									reloads, and resyncs the rendered thumbnail onto <code>InputPrefabs</code>.
 								</td>
 							</tr>
 							<tr>
-								<td data-label="Member"><code>RemoveFromSpawnMenus(Thing prefab)</code></td>
+								<td data-label="Member"><code>ResetPrefabs()</code></td>
 								<td data-label="Returns"><code>void</code></td>
 								<td data-label="Behaviour">
-									Removes <code>prefab</code> from <code>ImguiCreativeSpawnMenu.Spawnable</code>,
-									<code>ImguiCreativeSpawnMenu.Focused</code>, and
-									<code>InventoryManager.DynamicThingPrefabs</code>.
+									Clears cached registration state and thumbnail reference on <code>Prefab.Clear</code>.
 								</td>
 							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section aria-labelledby="standalone-circuitboard-helper">
+				<h2 id="standalone-circuitboard-helper"><code>StandaloneCircuitboardHelper</code></h2>
+				<p class="decl">public static class StandaloneCircuitboardHelper &middot; Stationeers.PrefabKit &middot; src/Prefabs/StandaloneCircuitboardHelper.cs</p>
+				<p>
+					Thread-safe registry and lazily installed Harmony patches for standalone console circuitboards cloned
+					from vanilla <code>CircuitboardGasDisplay</code>. Patches are applied once per mod assembly on the
+					first <code>Register</code> call (under Harmony ID
+					<code>Stationeers.PrefabKit.StandaloneBoard.&lt;AssemblyName&gt;</code>), so mods that never register
+					a standalone board install zero patches. Suppresses cloned <code>GasDisplay</code> polling,
+					device-linking, enslaving, and error-light checks.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="standalone-cb-caption" class="table-wrapper">
+					<table>
+						<caption id="standalone-cb-caption">StandaloneCircuitboardHelper methods</caption>
+						<thead>
 							<tr>
-								<td data-label="Member"><code>RemoveFromFabricatorPrefabs(int prefabHash)</code></td>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>Register(string prefabName, bool blockConfigMode = false)</code></td>
 								<td data-label="Returns"><code>void</code></td>
 								<td data-label="Behaviour">
-									Removes <code>prefabHash</code> from <code>DynamicThing.DynamicThingPrefabs</code> and
-									<code>InputPrefabs</code> UI reference dictionaries, destroying the associated
-									<code>PrefabReference</code> GameObject if present.
+									Registers <code>prefabName</code> as a standalone circuitboard and lazily installs the
+									suppression Harmony patches on first call. Set <code>blockConfigMode: true</code> for
+									boards without a setup screen so <code>Circuitboard.SetMode</code> stays in normal mode and
+									hides cloned extra screens (such as <code>"GAS DISPLAY SETUP"</code>) on insert, load, or
+									mode toggle.
 								</td>
 							</tr>
 							<tr>
-								<td data-label="Member"><code>StripRecipeFromComparable(DynamicThingRecipeComparable comparable, string prefabName, bool refreshList = false)</code></td>
+								<td data-label="Signature"><code>IsRegistered(Motherboard board)</code></td>
 								<td data-label="Returns"><code>bool</code></td>
 								<td data-label="Behaviour">
-									Strips recipes matching <code>prefabName</code> from <code>comparable.AllRecipes</code> and
-									<code>comparable._initialAllRecipes</code>, calling <code>GenerateRecipieList()</code> when
-									<code>refreshList</code> is <code>true</code> and an entry was removed.
+									Thread-safe check returning <code>true</code> if <code>board</code> matches a registered
+									standalone circuitboard prefab name.
 								</td>
 							</tr>
 							<tr>
-								<td data-label="Member"><code>StripRecipeFromComparable(DynamicThingRecipeComparable comparable, int prefabHash, bool refreshList = false)</code></td>
-								<td data-label="Returns"><code>bool</code></td>
-								<td data-label="Behaviour">
-									Hash-based overload of <code>StripRecipeFromComparable</code> removing recipes matching
-									<code>prefabHash</code> from <code>AllRecipes</code> and <code>_initialAllRecipes</code>.
-								</td>
-							</tr>
-							<tr>
-								<td data-label="Member"><code>RebindConstructorLookup(Structure variant, MultiConstructor addKit, MultiConstructor removeKit = null)</code></td>
+								<td data-label="Signature"><code>Shutdown()</code></td>
 								<td data-label="Returns"><code>void</code></td>
 								<td data-label="Behaviour">
-									Updates <code>ElectronicReader._constructKitLookup</code> so Stationpedia's "Constructed By"
-									list for <code>variant</code> removes <code>removeKit</code> and includes <code>addKit</code>.
+									Unpatches the lazily installed Harmony hooks (<code>UnpatchSelf()</code>) and clears the
+									registry. Call on plugin unload.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section aria-labelledby="firmware-disk-prefab-helper">
+				<h2 id="firmware-disk-prefab-helper"><code>FirmwareDiskPrefabHelper</code></h2>
+				<p class="decl">public static class FirmwareDiskPrefabHelper &middot; Stationeers.PrefabKit &middot; src/Prefabs/FirmwareDiskPrefabHelper.cs</p>
+				<p>
+					Clones vanilla <code>ItemDataDisk</code> into colour-tinted, non-craftable firmware floppy prefabs
+					suitable for trader catalogues, loot tables, or creative spawning.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="firmware-disk-caption" class="table-wrapper">
+					<table>
+						<caption id="firmware-disk-caption">FirmwareDiskPrefabHelper methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>RegisterDisk(DataDisk source, string prefabName, string displayName, string description, ColorType swatch)</code></td>
+								<td data-label="Returns"><code>DataDisk</code></td>
+								<td data-label="Behaviour">
+									Dormant-clones <code>source</code> if <code>prefabName</code> is not already registered,
+									registers localisation, applies <code>swatch</code> via
+									<code>PrefabSwatchHelper.ApplySwatch(..., setInteractColor: true)</code>, renders an angled
+									3D thumbnail on clients (<code>viewDir: (0.35, 0.32, -0.88)</code>,
+									<code>cameraRollDeg: 72f</code>, falling back to <code>source</code>), and registers the
+									disk in <code>Prefab</code>, <code>WorldManager.SourcePrefabs</code>, and
+									<code>DynamicThing.DynamicThingPrefabs</code> without adding a fabricator recipe. Returns
+									<code>null</code> if <code>source</code> is null or <code>prefabName</code> already exists.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section aria-labelledby="prefab-slot-helper">
+				<h2 id="prefab-slot-helper"><code>PrefabSlotHelper</code></h2>
+				<p class="decl">public static class PrefabSlotHelper &middot; Stationeers.PrefabKit &middot; src/Prefabs/PrefabSlotHelper.cs</p>
+				<p>
+					Adds trigger-backed storage <code>Slot</code>s and outer-edge hinged door pivots with
+					<code>InteractableType.Open</code> interactables onto custom <code>Thing</code> prefabs, including
+					a colliderless headless overload so server and client interactable lists match in multiplayer.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="slot-helper-caption" class="table-wrapper">
+					<table>
+						<caption id="slot-helper-caption">PrefabSlotHelper methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>AddStorageSlot(Thing target, string slotName, InteractableType action, Vector3 localPosition, Vector3 colliderSize, Slot.Class slotClass = Slot.Class.None, bool startInteractable = true)</code></td>
+								<td data-label="Returns"><code>Slot</code></td>
+								<td data-label="Behaviour">
+									Creates a child GameObject at <code>localPosition</code> with a trigger
+									<code>BoxCollider</code> of <code>colliderSize</code>, appends a swappable
+									<code>Slot</code> and paired <code>Interactable</code> to <code>target</code>, and caches
+									its bounds.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>WrapHingedDoor(Thing target, Transform modelRoot, string doorName, string pivotName)</code></td>
+								<td data-label="Returns"><code>bool</code></td>
+								<td data-label="Behaviour">
+									Finds child <code>doorName</code> under <code>modelRoot</code>, wraps it in a new pivot
+									placed at its outer X / front Z edge under <code>target</code>, adds a trigger
+									<code>BoxCollider</code> (clamped to at least 0.05 m per axis), and registers an
+									<code>InteractableType.Open</code> interactable. Returns <code>true</code> if found and
+									wrapped.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>AddHeadlessDoorOpenInteractable(Thing target)</code></td>
+								<td data-label="Returns"><code>Interactable</code></td>
+								<td data-label="Behaviour">
+									Registers a colliderless <code>InteractableType.Open</code> interactable on headless
+									servers so <code>target.Interactables</code> stays indexed identically to clients in
+									multiplayer.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>AddDoorOpenInteractable(Thing target, BoxCollider doorCollider)</code></td>
+								<td data-label="Returns"><code>Interactable</code></td>
+								<td data-label="Behaviour">
+									Appends a join-in-progress synced <code>InteractableType.Open</code> interactable backed by
+									<code>doorCollider</code> (may be <code>null</code> on headless servers) and caches its
+									bounds.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section aria-labelledby="prefab-clothing-helper">
+				<h2 id="prefab-clothing-helper"><code>PrefabClothingHelper</code></h2>
+				<p class="decl">public static class PrefabClothingHelper &middot; Stationeers.PrefabKit &middot; src/Prefabs/PrefabClothingHelper.cs</p>
+				<p>
+					Re-textures cloned equipment hierarchies and clones worn <code>ClothingItem</code> meshes under a
+					dormant root without mutating vanilla prefabs. Tracked objects are disposed by
+					<code>PrefabCloneHelper.Reset()</code>.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="clothing-helper-caption" class="table-wrapper">
+					<table>
+						<caption id="clothing-helper-caption">PrefabClothingHelper methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>TrackAsset(Object asset)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Tracks a runtime Unity <code>Object</code> for disposal on <code>Reset()</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>ApplyTextureToHierarchy(GameObject root, Texture2D texture, string materialHint, bool fallbackIndexZero = false)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Clones materials matching <code>materialHint</code> (against material or main texture
+									name) on all <code>Renderer</code>s under <code>root</code>, assigns
+									<code>texture</code> to <code>mainTexture</code>, and optionally falls back to material
+									slot 0 when no slot matches. No-op on headless servers.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>ReplaceClothingItemTextureInPlace(ClothingItem item, Texture2D texture)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Clones and re-textures non-skin materials on <code>item.SkinnedMeshRenderer</code> in
+									place, skipping <code>item.SkinMaterialIndex</code>. No-op on headless servers.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>CloneClothingItemWithTexture(ClothingItem sourceItem, string cloneName, Texture2D texture, params string[] materialHints)</code></td>
+								<td data-label="Returns"><code>ClothingItem</code></td>
+								<td data-label="Behaviour">
+									Clones <code>sourceItem</code> and its worn <code>SkinnedMeshRenderer</code> under a
+									hidden dormant holder, applying <code>texture</code> to matching non-skin materials
+									(falling back to all non-skin slots if no hint matches). On headless servers, returns
+									the cloned <code>ClothingItem</code> without instantiating mesh visuals.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Reset()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Destroys tracked materials, cloned clothing items, and the hidden worn-mesh holder (called
+									by <code>PrefabCloneHelper.Reset()</code>).
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section aria-labelledby="logic-unit-prefab-builder">
+				<h2 id="logic-unit-prefab-builder"><code>LogicUnitPrefabBuilder</code></h2>
+				<p class="decl">public static class LogicUnitPrefabBuilder &middot; Stationeers.PrefabKit &middot; src/LogicUnits/LogicUnitPrefabBuilder.cs</p>
+				<p>
+					Programmatically builds custom <code>LogicUnitBase</code> prefabs from a declarative
+					<code>LogicUnitSpec</code>. Clones a vanilla logic unit housing, swaps to your custom subclass,
+					rewires cable ports (via internal <code>LogicUnitConnectionWiring</code>), replaces the housing mesh
+					with a port-matched vanilla IC package plus 3D vector silkscreen lettering (via internal
+					<code>LogicUnitHousingMeshBuilder</code> and embedded <code>Assets/LogicChipParts.bin.gz</code>),
+					mounts labelled screw terminals, builds a matching construction blueprint ghost (via internal
+					<code>LogicUnitBlueprintBuilder</code>), registers in <code>LogicUnitBase.AllLogicPrefabs</code>,
+					and renders a 3D thumbnail on clients.
+				</p>
+
+				<h3 id="logic-connection-mode"><code>LogicConnectionMode</code></h3>
+				<p class="decl">public enum LogicConnectionMode : byte &middot; Stationeers.PrefabKit &middot; src/LogicUnits/LogicUnitConnectionWiring.cs</p>
+				<div tabindex="0" role="region" aria-labelledby="logic-conn-mode-caption" class="table-wrapper">
+					<table>
+						<caption id="logic-conn-mode-caption">LogicConnectionMode values</caption>
+						<thead>
+							<tr>
+								<th scope="col">Value</th>
+								<th scope="col">Underlying</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Value"><code>SplitPowerAndData</code></td>
+								<td data-label="Underlying"><code>0</code></td>
+								<td data-label="Behaviour">Separate Power input (top) and Data input (bottom), matching vanilla <code>StructureCircuitHousing</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Value"><code>JoinedPowerAndData</code></td>
+								<td data-label="Underlying"><code>1</code></td>
+								<td data-label="Behaviour">Single joined Power and Data port (top), matching vanilla <code>StructureCircuitHousingCompact</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Value"><code>DirectionalData</code></td>
+								<td data-label="Underlying"><code>2</code></td>
+								<td data-label="Behaviour">Directional Data Input (left), Data Output (right), and Power input (top), matching vanilla <code>StructureLogicReader</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Value"><code>PreserveSource</code></td>
+								<td data-label="Underlying"><code>3</code></td>
+								<td data-label="Behaviour">Preserves the cloned source prefab's original cable ports unchanged.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<h3 id="logic-screw-spec"><code>LogicScrewSpec</code></h3>
+				<p class="decl">public readonly struct LogicScrewSpec &middot; Stationeers.PrefabKit &middot; src/LogicUnits/LogicUnitPrefabBuilder.cs</p>
+				<div tabindex="0" role="region" aria-labelledby="logic-screw-spec-caption" class="table-wrapper">
+					<table>
+						<caption id="logic-screw-spec-caption">LogicScrewSpec fields and constructor</caption>
+						<thead>
+							<tr>
+								<th scope="col">Member</th>
+								<th scope="col">Type</th>
+								<th scope="col">Purpose</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Member"><code>Action</code></td>
+								<td data-label="Type"><code>InteractableType</code></td>
+								<td data-label="Purpose">Interactable action slot (e.g. <code>InteractableType.Button1</code> through <code>Button17</code>).</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>Name</code></td>
+								<td data-label="Type"><code>string</code></td>
+								<td data-label="Purpose">Child GameObject suffix and fallback contextual tooltip key.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>Label</code></td>
+								<td data-label="Type"><code>string</code></td>
+								<td data-label="Purpose">Short 3D silkscreen legend rendered beside the screw terminal.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>FacePosition</code></td>
+								<td data-label="Type"><code>Vector2?</code></td>
+								<td data-label="Purpose">Optional explicit <code>(x, y)</code> faceplate position; when <code>null</code>, computed automatically via <code>LogicUnitFaceLayout</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>ScrewScale</code></td>
+								<td data-label="Type"><code>float</code></td>
+								<td data-label="Purpose">Optional uniform screw mesh/collider scale; when <code>&lt;= 0</code>, uses <code>LogicUnitFaceLayout.RecommendedScrewScale</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>LogicScrewSpec(InteractableType action, string name, string label, Vector2? facePosition = null, float screwScale = 0f)</code></td>
+								<td data-label="Type">Constructor</td>
+								<td data-label="Purpose">Initialises a screw terminal specification (coalescing null strings to empty).</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<h3 id="logic-unit-spec"><code>LogicUnitSpec</code></h3>
+				<p class="decl">public sealed class LogicUnitSpec &middot; Stationeers.PrefabKit &middot; src/LogicUnits/LogicUnitPrefabBuilder.cs</p>
+				<div tabindex="0" role="region" aria-labelledby="logic-unit-spec-caption" class="table-wrapper">
+					<table>
+						<caption id="logic-unit-spec-caption">LogicUnitSpec properties</caption>
+						<thead>
+							<tr>
+								<th scope="col">Property</th>
+								<th scope="col">Type &amp; Default</th>
+								<th scope="col">Purpose</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Property"><code>PrefabName</code></td>
+								<td data-label="Type &amp; Default"><code>string</code></td>
+								<td data-label="Purpose">Unique Stationeers prefab name (e.g. <code>StructureLogicAirlockController</code>).</td>
+							</tr>
+							<tr>
+								<td data-label="Property"><code>DisplayName</code></td>
+								<td data-label="Type &amp; Default"><code>string</code></td>
+								<td data-label="Purpose">Localised display name shown in build menus, tooltips, and Stationpedia.</td>
+							</tr>
+							<tr>
+								<td data-label="Property"><code>Description</code></td>
+								<td data-label="Type &amp; Default"><code>string</code></td>
+								<td data-label="Purpose">Optional Stationpedia and tooltip description.</td>
+							</tr>
+							<tr>
+								<td data-label="Property"><code>FaceplateTitle</code></td>
+								<td data-label="Type &amp; Default"><code>string</code></td>
+								<td data-label="Purpose">Short header text rendered as 3D vector silkscreen on the front faceplate.</td>
+							</tr>
+							<tr>
+								<td data-label="Property"><code>SourcePrefabName</code></td>
+								<td data-label="Type &amp; Default"><code>string</code> (<code>"StructureLogicReader"</code>)</td>
+								<td data-label="Purpose">Vanilla logic unit prefab cloned as the physical housing template.</td>
+							</tr>
+							<tr>
+								<td data-label="Property"><code>ConnectionMode</code></td>
+								<td data-label="Type &amp; Default"><code>LogicConnectionMode</code> (<code>SplitPowerAndData</code>)</td>
+								<td data-label="Purpose">Cable port topology and matching IC housing mesh variant.</td>
+							</tr>
+							<tr>
+								<td data-label="Property"><code>MaxColumns</code></td>
+								<td data-label="Type &amp; Default"><code>int</code> (<code>3</code>)</td>
+								<td data-label="Purpose">Maximum screw columns when auto-laying out terminals without explicit positions.</td>
+							</tr>
+							<tr>
+								<td data-label="Property"><code>TitlePosition</code></td>
+								<td data-label="Type &amp; Default"><code>Vector2?</code></td>
+								<td data-label="Purpose">Optional explicit <code>(x, y)</code> faceplate anchor for the title (defaults to centre of the chip).</td>
+							</tr>
+							<tr>
+								<td data-label="Property"><code>Screws</code></td>
+								<td data-label="Type &amp; Default"><code>IReadOnlyList&lt;LogicScrewSpec&gt;</code> (empty)</td>
+								<td data-label="Purpose">Screw terminals mounted on the front faceplate.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<h3>Methods</h3>
+				<div tabindex="0" role="region" aria-labelledby="logic-builder-methods-caption" class="table-wrapper">
+					<table>
+						<caption id="logic-builder-methods-caption">LogicUnitPrefabBuilder methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>Build&lt;TTarget&gt;(LogicUnitSpec spec, Action&lt;TTarget&gt; configure = null) where TTarget : LogicUnitBase</code></td>
+								<td data-label="Returns"><code>TTarget</code></td>
+								<td data-label="Behaviour">
+									Returns an existing prefab if <code>spec.PrefabName</code> is already registered;
+									otherwise clones <code>spec.SourcePrefabName</code> with component swap to
+									<code>TTarget</code>, applies localisation, port wiring, screw terminals, vector faceplate
+									mesh, renderer rebuild, and blueprint ghost, invokes <code>configure</code>, registers as a
+									structure and logic prefab, and renders a 512&times;512 3D thumbnail on clients.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Reset()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Disposes generated housing meshes and cloned blueprint prefabs (called by
+									<code>PrefabCloneHelper.Reset()</code>).
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<h3>Example: building a custom logic unit</h3>
+<pre><code class="language-csharp">MyLogicGate prefab = LogicUnitPrefabBuilder.Build&lt;MyLogicGate&gt;(new LogicUnitSpec {
+	PrefabName = "MyMod_StructureLogicGate",
+	DisplayName = "Logic Gate",
+	Description = "Combines two input channels into one output.",
+	FaceplateTitle = "GATE",
+	ConnectionMode = LogicConnectionMode.DirectionalData,
+	Screws = new[] {
+		new LogicScrewSpec(InteractableType.Button1, "InputA", "IN A"),
+		new LogicScrewSpec(InteractableType.Button2, "InputB", "IN B"),
+		new LogicScrewSpec(InteractableType.Button3, "Output", "OUT")
+	}
+});</code></pre>
+			</section>
+
+			<section aria-labelledby="logic-unit-face-layout">
+				<h2 id="logic-unit-face-layout"><code>LogicUnitFaceLayout</code></h2>
+				<p class="decl">public static class LogicUnitFaceLayout &middot; Stationeers.PrefabKit &middot; src/LogicUnits/LogicUnitFaceLayout.cs</p>
+				<p>
+					Pure-math faceplate layout helpers for spacing and scaling screwdriver terminals on vanilla logic
+					unit housings.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="logic-face-layout-caption" class="table-wrapper">
+					<table>
+						<caption id="logic-face-layout-caption">LogicUnitFaceLayout constants and methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Member</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Member"><code>const float DefaultMinX</code></td>
+								<td data-label="Returns"><code>-0.155f</code></td>
+								<td data-label="Behaviour">Default horizontal lower bound (metres) for screw terminals on a vanilla logic housing.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>const float DefaultMaxX</code></td>
+								<td data-label="Returns"><code>0.155f</code></td>
+								<td data-label="Behaviour">Default horizontal upper bound (metres) for screw terminals on a vanilla logic housing.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>const float DefaultTopY</code></td>
+								<td data-label="Returns"><code>0.025f</code></td>
+								<td data-label="Behaviour">Default top-row Y coordinate below the power switch and faceplate title.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>const float DefaultBottomY</code></td>
+								<td data-label="Returns"><code>-0.155f</code></td>
+								<td data-label="Behaviour">Default bottom-row Y coordinate on a vanilla logic housing.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>ComputeScrewGrid(int count, float minX = DefaultMinX, float maxX = DefaultMaxX, float topY = DefaultTopY, float bottomY = DefaultBottomY, int maxColumns = 3)</code></td>
+								<td data-label="Returns"><code>Vector2[]</code></td>
+								<td data-label="Behaviour">
+									Computes evenly spaced <code>(x, y)</code> positions for <code>count</code> screw terminals,
+									ordered left-to-right, top-to-bottom, centring single-item rows or columns.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>RecommendedScrewScale(int count)</code></td>
+								<td data-label="Returns"><code>float</code></td>
+								<td data-label="Behaviour">
+									Returns a uniform scale factor so terminals and labels fit without overlapping:
+									<code>1.0f</code> for 1 to 2 screws, <code>0.78f</code> for 3 to 4, <code>0.68f</code> for
+									5 to 6, and <code>0.60f</code> for 7 or more.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section aria-labelledby="logic-unit-vector-font">
+				<h2 id="logic-unit-vector-font"><code>LogicUnitVectorFont</code></h2>
+				<p class="decl">public static class LogicUnitVectorFont &middot; Stationeers.PrefabKit &middot; src/LogicUnits/LogicUnitVectorFont.cs</p>
+				<p>
+					Generates front-facing <code>+Z</code> 3D triangle geometry in Stationeers' native 5&times;5
+					geometric block typeface (A to Z, 0 to 9, and <code>. - : /</code>), matching vanilla logic unit
+					silkscreen polygons.
+				</p>
+
+				<h3 id="logic-vector-font-align"><code>LogicUnitVectorFont.VerticalAlign</code></h3>
+				<p class="decl">public enum VerticalAlign &middot; Stationeers.PrefabKit &middot; src/LogicUnits/LogicUnitVectorFont.cs</p>
+				<div tabindex="0" role="region" aria-labelledby="vector-font-align-caption" class="table-wrapper">
+					<table>
+						<caption id="vector-font-align-caption">LogicUnitVectorFont.VerticalAlign values</caption>
+						<thead>
+							<tr>
+								<th scope="col">Value</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Value"><code>Middle</code></td>
+								<td data-label="Behaviour">Text block is vertically centred on the anchor point.</td>
+							</tr>
+							<tr>
+								<td data-label="Value"><code>Top</code></td>
+								<td data-label="Behaviour">Top edge of the text block sits at the anchor point (grows downward).</td>
+							</tr>
+							<tr>
+								<td data-label="Value"><code>Bottom</code></td>
+								<td data-label="Behaviour">Bottom edge of the text block sits at the anchor point (grows upward).</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<h3>Constants and methods</h3>
+				<div tabindex="0" role="region" aria-labelledby="vector-font-members-caption" class="table-wrapper">
+					<table>
+						<caption id="vector-font-members-caption">LogicUnitVectorFont constants and methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Member</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Member"><code>const float GlyphHeightUnits</code></td>
+								<td data-label="Returns"><code>5f</code></td>
+								<td data-label="Behaviour">Standard glyph height in grid units.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>const float CharSpacingUnits</code></td>
+								<td data-label="Returns"><code>1f</code></td>
+								<td data-label="Behaviour">Horizontal spacing between adjacent characters in grid units.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>const float LineSpacingUnits</code></td>
+								<td data-label="Returns"><code>2f</code></td>
+								<td data-label="Behaviour">Vertical spacing between lines in grid units.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>MeasureMaxLineUnits(string text)</code></td>
+								<td data-label="Returns"><code>float</code></td>
+								<td data-label="Behaviour">Measures the widest line in <code>text</code> (split on <code>'\n'</code>) in grid units.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>AppendText(List&lt;Vector3&gt; positions, string text, Vector2 anchorChipPos, float cellSize, float surfaceZ, VerticalAlign verticalAlign = VerticalAlign.Middle)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Appends front-facing clockwise triangle vertices for multi-line <code>text</code> onto
+									<code>positions</code> at depth <code>surfaceZ</code>, respecting Stationeers' faceplate
+									orientation (<code>+X</code> visual left, <code>-X</code> visual right).
 								</td>
 							</tr>
 						</tbody>

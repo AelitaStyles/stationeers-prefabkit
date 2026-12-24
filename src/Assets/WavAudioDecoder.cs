@@ -39,6 +39,7 @@ internal static class WavAudioDecoder {
 		15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767
 	};
 
+	/// <summary>Parsed RIFF/WAVE <c>fmt</c>, <c>fact</c>, and <c>data</c> chunk metadata.</summary>
 	private struct WavHeaderInfo {
 		public ushort AudioFormat;
 		public int Channels;
@@ -57,7 +58,7 @@ internal static class WavAudioDecoder {
 		if (wavBytes == null || wavBytes.Length < 44) {
 			throw new FormatException("WAV data is too short.");
 		}
-		if (BinaryAssetUtils.ReadUInt32(wavBytes, 0) != 0x46464952 || BinaryAssetUtils.ReadUInt32(wavBytes, 8) != 0x45564157) {
+		if (BinaryAssetHelper.ReadUInt32(wavBytes, 0) != 0x46464952 || BinaryAssetHelper.ReadUInt32(wavBytes, 8) != 0x45564157) {
 			throw new FormatException("Invalid RIFF/WAVE header.");
 		}
 
@@ -83,8 +84,8 @@ internal static class WavAudioDecoder {
 		WavHeaderInfo info = new() { DataOffset = -1, FactSampleCount = -1 };
 		int pos = 12;
 		while (pos + 8 <= wavBytes.Length) {
-			uint chunkId = BinaryAssetUtils.ReadUInt32(wavBytes, pos);
-			int chunkSize = ClampChunkSize(BinaryAssetUtils.ReadUInt32(wavBytes, pos + 4), pos + 8, wavBytes.Length);
+			uint chunkId = BinaryAssetHelper.ReadUInt32(wavBytes, pos);
+			int chunkSize = ClampChunkSize(BinaryAssetHelper.ReadUInt32(wavBytes, pos + 4), pos + 8, wavBytes.Length);
 			pos += 8;
 			ProcessChunk(wavBytes, chunkId, pos, chunkSize, ref info);
 			pos += chunkSize + (chunkSize & 1);
@@ -101,7 +102,7 @@ internal static class WavAudioDecoder {
 		if (chunkId == 0x20746D66 && chunkSize >= 16) { // "fmt "
 			ParseFmtChunk(wavBytes, pos, chunkSize, ref info);
 		} else if (chunkId == 0x74636166 && chunkSize >= 4) { // "fact"
-			info.FactSampleCount = (int)BinaryAssetUtils.ReadUInt32(wavBytes, pos);
+			info.FactSampleCount = (int)BinaryAssetHelper.ReadUInt32(wavBytes, pos);
 		} else if (chunkId == 0x61746164) { // "data"
 			info.DataOffset = pos;
 			info.DataLength = chunkSize;
@@ -109,27 +110,27 @@ internal static class WavAudioDecoder {
 	}
 
 	private static void ParseFmtChunk(byte[] wavBytes, int pos, int chunkSize, ref WavHeaderInfo info) {
-		info.AudioFormat = BinaryAssetUtils.ReadUInt16(wavBytes, pos);
-		info.Channels = BinaryAssetUtils.ReadUInt16(wavBytes, pos + 2);
-		info.SampleRate = (int)BinaryAssetUtils.ReadUInt32(wavBytes, pos + 4);
-		info.BlockAlign = BinaryAssetUtils.ReadUInt16(wavBytes, pos + 12);
-		info.BitsPerSample = BinaryAssetUtils.ReadUInt16(wavBytes, pos + 14);
+		info.AudioFormat = BinaryAssetHelper.ReadUInt16(wavBytes, pos);
+		info.Channels = BinaryAssetHelper.ReadUInt16(wavBytes, pos + 2);
+		info.SampleRate = (int)BinaryAssetHelper.ReadUInt32(wavBytes, pos + 4);
+		info.BlockAlign = BinaryAssetHelper.ReadUInt16(wavBytes, pos + 12);
+		info.BitsPerSample = BinaryAssetHelper.ReadUInt16(wavBytes, pos + 14);
 		if (info.AudioFormat == FormatExtensible && chunkSize >= 40) {
-			info.AudioFormat = BinaryAssetUtils.ReadUInt16(wavBytes, pos + 24);
+			info.AudioFormat = BinaryAssetHelper.ReadUInt16(wavBytes, pos + 24);
 			if (info.AudioFormat == FormatImaAdpcm && chunkSize >= 42) {
-				info.SamplesPerBlock = BinaryAssetUtils.ReadUInt16(wavBytes, pos + 40);
+				info.SamplesPerBlock = BinaryAssetHelper.ReadUInt16(wavBytes, pos + 40);
 			}
 		} else if (info.AudioFormat == FormatImaAdpcm && chunkSize >= 20) {
-			info.SamplesPerBlock = BinaryAssetUtils.ReadUInt16(wavBytes, pos + 18);
+			info.SamplesPerBlock = BinaryAssetHelper.ReadUInt16(wavBytes, pos + 18);
 		}
 		info.FoundFmt = true;
 	}
 
 	private static float[] DecodePcm(byte[] data, int offset, int length, int bitsPerSample) {
-		int bytesPerSample = bitsPerSample / 8;
-		if (bytesPerSample is not (1 or 2 or 3)) {
+		if (bitsPerSample is not (8 or 16 or 24)) {
 			throw new FormatException($"Unsupported PCM bit depth {bitsPerSample}.");
 		}
+		int bytesPerSample = bitsPerSample / 8;
 
 		int sampleCount = length / bytesPerSample;
 		float[] output = new float[sampleCount];

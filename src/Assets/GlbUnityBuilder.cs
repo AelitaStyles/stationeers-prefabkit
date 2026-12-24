@@ -14,9 +14,6 @@ namespace Stationeers.PrefabKit;
 /// <see cref="Material"/>s, and embedded <see cref="Texture2D"/>s from parsed <see cref="GlbSceneData"/>.
 /// </summary>
 internal static class GlbUnityBuilder {
-	private static readonly int MetallicId = Shader.PropertyToID("_Metallic");
-	private static readonly int GlossinessId = Shader.PropertyToID("_Glossiness");
-
 	/// <summary>
 	/// Instantiates <paramref name="scene"/> under <paramref name="templateHost"/> as a dormant
 	/// template <see cref="GameObject"/> and records all allocated Unity assets in <paramref name="trackedObjects"/>.
@@ -31,8 +28,7 @@ internal static class GlbUnityBuilder {
 			return null;
 		}
 
-		Texture2D[] textures = BuildTextures(scene, rootName, trackedObjects);
-		Material[] materials = BuildMaterials(scene, textures, trackedObjects);
+		Material[] materials = GlbUnityMaterialBuilder.BuildMaterials(scene, rootName, trackedObjects);
 		Mesh[] meshes = BuildMeshes(scene, rootName, trackedObjects);
 
 		GameObject root = new(string.IsNullOrEmpty(rootName) ? "GlbModel" : rootName) {
@@ -115,63 +111,6 @@ internal static class GlbUnityBuilder {
 		}
 	}
 
-	private static Texture2D[] BuildTextures(GlbSceneData scene, string rootName, List<Object> trackedObjects) {
-		Texture2D[] textures = new Texture2D[scene.Images.Count];
-		for (int i = 0; i < scene.Images.Count; i++) {
-			byte[] imgBytes = scene.Images[i];
-			if (imgBytes == null || imgBytes.Length == 0) continue;
-
-			Texture2D tex = new(2, 2, TextureFormat.RGBA32, mipChain: true) {
-				name = $"{rootName}_Tex_{i}",
-				hideFlags = HideFlags.HideAndDontSave
-			};
-			if (ImageConversion.LoadImage(tex, imgBytes, markNonReadable: false)) {
-				if ((tex.width & 3) == 0 && (tex.height & 3) == 0) {
-					tex.Compress(highQuality: true);
-				}
-				tex.Apply(updateMipmaps: true, makeNoLongerReadable: true);
-				textures[i] = tex;
-				trackedObjects?.Add(tex);
-			} else {
-				Object.Destroy(tex);
-			}
-		}
-		return textures;
-	}
-
-	private static Material[] BuildMaterials(GlbSceneData scene, Texture2D[] textures, List<Object> trackedObjects) {
-		Material[] materials = new Material[scene.Materials.Count];
-		Shader baseShader = Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
-		if (baseShader == null) {
-			return materials;
-		}
-
-		for (int i = 0; i < scene.Materials.Count; i++) {
-			Material mat = BuildSingleMaterial(i, scene.Materials[i], baseShader, textures);
-			materials[i] = mat;
-			trackedObjects?.Add(mat);
-		}
-		return materials;
-	}
-
-	private static Material BuildSingleMaterial(int index, GlbMaterialData src, Shader baseShader, Texture2D[] textures) {
-		Material mat = new(baseShader) {
-			name = string.IsNullOrEmpty(src.Name) ? $"Material_{index}" : src.Name,
-			hideFlags = HideFlags.HideAndDontSave,
-			color = new Color(src.BaseColor.X, src.BaseColor.Y, src.BaseColor.Z, src.BaseColor.W)
-		};
-		if (mat.HasProperty(MetallicId)) {
-			mat.SetFloat(MetallicId, src.Metallic);
-		}
-		if (mat.HasProperty(GlossinessId)) {
-			mat.SetFloat(GlossinessId, Mathf.Clamp01(1f - src.Roughness));
-		}
-		if (src.BaseColorImageIndex >= 0 && src.BaseColorImageIndex < textures.Length && textures[src.BaseColorImageIndex] != null) {
-			mat.mainTexture = textures[src.BaseColorImageIndex];
-		}
-		return mat;
-	}
-
 	private static Mesh[] BuildMeshes(GlbSceneData scene, string rootName, List<Object> trackedObjects) {
 		Mesh[] meshes = new Mesh[scene.Meshes.Count];
 		for (int i = 0; i < scene.Meshes.Count; i++) {
@@ -206,11 +145,20 @@ internal static class GlbUnityBuilder {
 			mesh.SetTriangles(src.Submeshes[s].Indices, s, calculateBounds: false);
 		}
 
+		EnsureMeshNormalsAndTangents(mesh, src, vertCount);
+		mesh.RecalculateBounds();
+		return mesh;
+	}
+
+	private static void EnsureMeshNormalsAndTangents(Mesh mesh, GlbMeshData src, int vertCount) {
 		if (src.Normals == null || src.Normals.Length != vertCount) {
 			mesh.RecalculateNormals();
 		}
-		mesh.RecalculateBounds();
-		return mesh;
+		if ((src.Tangents == null || src.Tangents.Length != vertCount)
+			&& src.Uv0 != null
+			&& src.Uv0.Length == vertCount) {
+			mesh.RecalculateTangents();
+		}
 	}
 
 	private static void ApplyOptionalMeshBuffers(Mesh mesh, GlbMeshData src, int vertCount) {
@@ -293,5 +241,73 @@ internal static class GlbUnityBuilder {
 			}
 		}
 		mr.sharedMaterials = assigned;
+	}
+}
+
+/// <summary>
+/// Builds Unity <see cref="Texture2D"/> and <see cref="Material"/> instances from parsed <see cref="GlbSceneData"/>.
+/// </summary>
+internal static class GlbUnityMaterialBuilder {
+	private static readonly int MetallicId = Shader.PropertyToID("_Metallic");
+	private static readonly int GlossinessId = Shader.PropertyToID("_Glossiness");
+
+	/// <summary>Builds Unity <see cref="Material"/> instances and embedded textures for all materials in <paramref name="scene"/>.</summary>
+	public static Material[] BuildMaterials(GlbSceneData scene, string rootName, List<Object> trackedObjects) {
+		Texture2D[] textures = BuildTextures(scene, rootName, trackedObjects);
+		Material[] materials = new Material[scene.Materials.Count];
+		Shader standardShader = Shader.Find("Standard");
+		Shader baseShader = standardShader != null ? standardShader : Shader.Find("Sprites/Default");
+		if (baseShader == null) {
+			return materials;
+		}
+
+		for (int i = 0; i < scene.Materials.Count; i++) {
+			Material mat = BuildSingleMaterial(i, scene.Materials[i], baseShader, textures);
+			materials[i] = mat;
+			trackedObjects?.Add(mat);
+		}
+		return materials;
+	}
+
+	private static Texture2D[] BuildTextures(GlbSceneData scene, string rootName, List<Object> trackedObjects) {
+		Texture2D[] textures = new Texture2D[scene.Images.Count];
+		for (int i = 0; i < scene.Images.Count; i++) {
+			byte[] imgBytes = scene.Images[i];
+			if (imgBytes == null || imgBytes.Length == 0) continue;
+
+			Texture2D tex = new(2, 2, TextureFormat.RGBA32, mipChain: true) {
+				name = $"{rootName}_Tex_{i}",
+				hideFlags = HideFlags.HideAndDontSave
+			};
+			if (ImageConversion.LoadImage(tex, imgBytes, markNonReadable: false)) {
+				if ((tex.width & 3) == 0 && (tex.height & 3) == 0) {
+					tex.Compress(highQuality: true);
+				}
+				tex.Apply(updateMipmaps: true, makeNoLongerReadable: true);
+				textures[i] = tex;
+				trackedObjects?.Add(tex);
+			} else {
+				Object.Destroy(tex);
+			}
+		}
+		return textures;
+	}
+
+	private static Material BuildSingleMaterial(int index, GlbMaterialData src, Shader baseShader, Texture2D[] textures) {
+		Material mat = new(baseShader) {
+			name = string.IsNullOrEmpty(src.Name) ? $"Material_{index}" : src.Name,
+			hideFlags = HideFlags.HideAndDontSave,
+			color = new Color(src.BaseColor.X, src.BaseColor.Y, src.BaseColor.Z, src.BaseColor.W)
+		};
+		if (mat.HasProperty(MetallicId)) {
+			mat.SetFloat(MetallicId, src.Metallic);
+		}
+		if (mat.HasProperty(GlossinessId)) {
+			mat.SetFloat(GlossinessId, Mathf.Clamp01(1f - src.Roughness));
+		}
+		if (src.BaseColorImageIndex >= 0 && src.BaseColorImageIndex < textures.Length && textures[src.BaseColorImageIndex] != null) {
+			mat.mainTexture = textures[src.BaseColorImageIndex];
+		}
+		return mat;
 	}
 }

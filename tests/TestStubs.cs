@@ -56,6 +56,7 @@ namespace UnityEngine {
 	[Flags]
 	public enum MaterialGlobalIlluminationFlags {
 		None = 0,
+		RealtimeEmissive = 1,
 		EmissiveIsBlack = 4
 	}
 
@@ -119,6 +120,19 @@ namespace UnityEngine {
 			this.g = g;
 			this.b = b;
 			this.a = a;
+		}
+
+		public static Color operator *(Color c, float scalar) =>
+			new(c.r * scalar, c.g * scalar, c.b * scalar, c.a * scalar);
+
+		public static Color Lerp(Color a, Color b, float t) {
+			float clamped = Mathf.Clamp01(t);
+			return new Color(
+				a.r + (b.r - a.r) * clamped,
+				a.g + (b.g - a.g) * clamped,
+				a.b + (b.b - a.b) * clamped,
+				a.a + (b.a - a.a) * clamped
+			);
 		}
 
 		public static implicit operator Color(Color32 c) =>
@@ -214,6 +228,8 @@ namespace UnityEngine {
 		public static Vector3 one => new(1f, 1f, 1f);
 		public static Vector3 up => new(0f, 1f, 0f);
 		public static Vector3 right => new(1f, 0f, 0f);
+		public static Vector3 forward => new(0f, 0f, 1f);
+		public static Vector3 back => new(0f, 0f, -1f);
 		public float sqrMagnitude => x * x + y * y + z * z;
 		public float magnitude => MathF.Sqrt(sqrMagnitude);
 		public Vector3 normalized {
@@ -284,6 +300,8 @@ namespace UnityEngine {
 		public Matrix4x4 localToWorldMatrix { get; set; } = Matrix4x4.identity;
 		public void SetParent(Transform p, bool worldPositionStays) => parent = p;
 		public bool IsChildOf(Transform other) => parent == other || this == other;
+		public Vector3 TransformPoint(Vector3 position) => localToWorldMatrix.MultiplyPoint3x4(position);
+		public Vector3 TransformDirection(Vector3 direction) => localToWorldMatrix.MultiplyVector(direction);
 	}
 
 	public static class Animator {
@@ -313,6 +331,7 @@ namespace UnityEngine {
 			if (obj != null) obj.Destroyed = true;
 		}
 
+		public static T Instantiate<T>(T original) where T : Object => original;
 		public static T Instantiate<T>(T original, Transform parent, bool worldPositionStays) where T : Object => original;
 	}
 
@@ -343,15 +362,22 @@ namespace UnityEngine {
 		}
 
 		public T[] GetComponentsInChildren<T>(bool includeInactive = false) where T : class {
-			if (typeof(T) == typeof(MeshRenderer)) {
+			if (typeof(T) == typeof(MeshRenderer) || typeof(T) == typeof(Renderer)) {
 				return MeshRenderers.ToArray() as T[];
+			}
+			if (typeof(T) == typeof(MeshFilter) && MeshFilter != null) {
+				return new[] { MeshFilter } as T[];
 			}
 			return Array.Empty<T>();
 		}
 	}
 
-	public class MeshRenderer : Object {
+	public class Renderer : Object {
 		public Material[] sharedMaterials { get; set; } = Array.Empty<Material>();
+	}
+
+	public class MeshRenderer : Renderer {
+		public bool CastShadows { get; set; } = true;
 	}
 
 	public class Shader : Object {
@@ -376,6 +402,7 @@ namespace UnityEngine {
 		public int height { get; set; }
 		public FilterMode filterMode { get; set; }
 		public TextureWrapMode wrapMode { get; set; }
+		public int anisoLevel { get; set; }
 	}
 
 	public class Texture2D : Texture {
@@ -387,7 +414,7 @@ namespace UnityEngine {
 		public bool Compressed { get; private set; }
 		public byte[] RawTextureData { get; private set; }
 
-		public Texture2D(int width, int height, TextureFormat format = TextureFormat.RGBA32, bool mipChain = false) {
+		public Texture2D(int width, int height, TextureFormat format = TextureFormat.RGBA32, bool mipChain = false, bool linear = false) {
 			this.width = width;
 			this.height = height;
 			isReadable = true;
@@ -512,19 +539,26 @@ namespace UnityEngine {
 
 	public class Mesh : Object {
 		public Bounds bounds { get; set; }
+		public bool isReadable { get; set; } = true;
 		public Rendering.IndexFormat indexFormat { get; set; }
 		public Vector3[] vertices { get; set; }
+		public int vertexCount => vertices != null ? vertices.Length : 0;
 		public Vector3[] normals { get; set; }
 		public Vector4[] tangents { get; set; }
 		public Vector2[] uv { get; set; }
 		public Vector2[] uv2 { get; set; }
 		public Color[] colors { get; set; }
+		public int[] triangles {
+			get => GetIndices(0);
+			set => SetTriangles(value, 0);
+		}
 		public int subMeshCount { get; set; }
 		public Dictionary<int, int[]> SubmeshTriangles { get; } = new();
 		public Dictionary<int, MeshTopology> SubmeshTopologies { get; } = new();
 
 		public void SetTriangles(int[] triangles, int submesh, bool calculateBounds = true) =>
 			SubmeshTriangles[submesh] = triangles;
+		public int[] GetTriangles(int submesh) => GetIndices(submesh);
 		public int[] GetIndices(int submesh) =>
 			SubmeshTriangles.TryGetValue(submesh, out int[] tris) ? (int[])tris.Clone() : Array.Empty<int>();
 		public MeshTopology GetTopology(int submesh) =>
@@ -536,12 +570,16 @@ namespace UnityEngine {
 		public void RecalculateNormals() {
 			// No-op in unit test stub.
 		}
+		public void RecalculateTangents() {
+			// No-op in unit test stub.
+		}
 		public void RecalculateBounds() {
 			// No-op in unit test stub.
 		}
 	}
 
 	public class MeshFilter : Object {
+		public GameObject gameObject { get; } = new();
 		public Transform transform { get; } = new();
 		public Mesh sharedMesh { get; set; }
 	}
@@ -604,6 +642,10 @@ namespace Assets.Scripts.Objects {
 		public Reagents.MachineTier RecipeTier { get; set; }
 	}
 
+	public class Item : DynamicThing {
+		public float Weight { get; set; }
+	}
+
 	public class Recipe {
 		public string Label { get; set; }
 	}
@@ -636,6 +678,17 @@ namespace Assets.Scripts.Util {
 
 		public void GenerateRecipieList() {
 			GenerateRecipeListCalls++;
+		}
+	}
+
+	public class ItemRecipeComparable {
+		public Dictionary<Objects.Recipe, Objects.Item> AllRecipes { get; set; } = new();
+		public bool AddRecipeReturnValue { get; set; } = true;
+		public List<WorldManager.RecipeData> AddedRecipes { get; } = new();
+
+		public bool AddRecipe(WorldManager.RecipeData data, object extra) {
+			AddedRecipes.Add(data);
+			return AddRecipeReturnValue;
 		}
 	}
 }

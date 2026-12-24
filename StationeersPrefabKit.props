@@ -9,5 +9,6 @@
 	-->
 	<ItemGroup>
 		<Compile Include="$(MSBuildThisFileDirectory)src/**/*.cs" LinkBase="StationeersPrefabKit" />
+		<EmbeddedResource Include="$(MSBuildThisFileDirectory)Assets/*.bin.gz" LogicalName="Stationeers.PrefabKit.Assets.%(Filename)%(Extension)" />
 	</ItemGroup>
 </Project>

@@ -58,9 +58,10 @@ internal static class GlbMeshTransformBaker {
 			subMeshCount = source.subMeshCount
 		};
 
+		bool flipWinding = localToRoot.determinant < 0f;
 		ApplyBakedNormals(source, baked, localToRoot);
-		ApplyBakedTangents(source, baked, localToRoot);
-		CopySubMeshes(source, baked, flipWinding: localToRoot.determinant < 0f);
+		ApplyBakedTangents(source, baked, localToRoot, flipWinding);
+		CopySubMeshes(source, baked, flipWinding);
 		baked.RecalculateBounds();
 		return baked;
 	}
@@ -80,7 +81,7 @@ internal static class GlbMeshTransformBaker {
 		baked.normals = dstNormals;
 	}
 
-	private static void ApplyBakedTangents(Mesh source, Mesh baked, Matrix4x4 localToRoot) {
+	private static void ApplyBakedTangents(Mesh source, Mesh baked, Matrix4x4 localToRoot, bool flipHandedness) {
 		Vector4[] srcTangents = source.tangents;
 		if (srcTangents == null || srcTangents.Length == 0) {
 			return;
@@ -91,7 +92,7 @@ internal static class GlbMeshTransformBaker {
 			Vector4 t = srcTangents[i];
 			Vector3 dir = localToRoot.MultiplyVector(new Vector3(t.x, t.y, t.z));
 			dir = dir.sqrMagnitude > 1e-12f ? dir.normalized : Vector3.right;
-			dstTangents[i] = new Vector4(dir.x, dir.y, dir.z, t.w);
+			dstTangents[i] = new Vector4(dir.x, dir.y, dir.z, flipHandedness ? -t.w : t.w);
 		}
 		baked.tangents = dstTangents;
 	}

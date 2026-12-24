@@ -115,7 +115,7 @@ internal static class GlbDataParser {
 			throw new FormatException("GLB data is too short.");
 		}
 
-		byte[] glbBytes = BinaryAssetUtils.IsGzip(rawBytes) ? BinaryAssetUtils.Gunzip(rawBytes) : rawBytes;
+		byte[] glbBytes = BinaryAssetHelper.IsGzip(rawBytes) ? BinaryAssetHelper.Gunzip(rawBytes) : rawBytes;
 		uint totalLength = ValidateGlbHeader(glbBytes);
 		ReadGlbChunks(glbBytes, totalLength, out string jsonText, out byte[] binChunk, out int binOffset, out int binLength);
 
@@ -141,17 +141,17 @@ internal static class GlbDataParser {
 			throw new FormatException("GLB data is too short.");
 		}
 
-		uint magic = BinaryAssetUtils.ReadUInt32(glbBytes, 0);
+		uint magic = BinaryAssetHelper.ReadUInt32(glbBytes, 0);
 		if (magic != GlbMagic) {
 			throw new FormatException($"Invalid GLB magic 0x{magic:X8} (expected 0x{GlbMagic:X8}).");
 		}
 
-		uint version = BinaryAssetUtils.ReadUInt32(glbBytes, 4);
+		uint version = BinaryAssetHelper.ReadUInt32(glbBytes, 4);
 		if (version != 2) {
 			throw new FormatException($"Unsupported GLB version {version} (expected 2).");
 		}
 
-		uint totalLength = BinaryAssetUtils.ReadUInt32(glbBytes, 8);
+		uint totalLength = BinaryAssetHelper.ReadUInt32(glbBytes, 8);
 		if (totalLength > glbBytes.Length) {
 			throw new FormatException($"GLB header length ({totalLength}) exceeds buffer size ({glbBytes.Length}).");
 		}
@@ -174,8 +174,8 @@ internal static class GlbDataParser {
 
 		int offset = 12;
 		while (offset + 8 <= totalLength) {
-			uint chunkLen = BinaryAssetUtils.ReadUInt32(glbBytes, offset);
-			uint chunkType = BinaryAssetUtils.ReadUInt32(glbBytes, offset + 4);
+			uint chunkLen = BinaryAssetHelper.ReadUInt32(glbBytes, offset);
+			uint chunkType = BinaryAssetHelper.ReadUInt32(glbBytes, offset + 4);
 			offset += 8;
 			if (offset + chunkLen > totalLength) {
 				throw new FormatException("GLB chunk extends past end of file.");
@@ -197,6 +197,7 @@ internal static class GlbDataParser {
 		}
 	}
 
+	/// <summary>Parsed glTF bufferView byte span and optional vertex stride.</summary>
 	private readonly struct BufferView {
 		public readonly int ByteOffset;
 		public readonly int ByteLength;
@@ -209,6 +210,7 @@ internal static class GlbDataParser {
 		}
 	}
 
+	/// <summary>Parsed glTF accessor describing typed element layout within a bufferView.</summary>
 	private readonly struct Accessor {
 		public readonly int BufferViewIndex;
 		public readonly int ByteOffset;
@@ -335,6 +337,7 @@ internal static class GlbDataParser {
 		}
 	}
 
+	/// <summary>Accumulates decoded vertex attribute streams across all primitives in a glTF mesh.</summary>
 	private sealed class MeshAttributeAccumulator {
 		public readonly List<GlbVec3> Positions = new();
 		public readonly List<GlbVec3> Normals = new();
@@ -349,6 +352,7 @@ internal static class GlbDataParser {
 		public bool HasColors;
 	}
 
+	/// <summary>Shared glTF binary chunk and metadata tables passed while decoding mesh primitives.</summary>
 	private readonly struct BinaryContext {
 		public readonly List<Accessor> Accessors;
 		public readonly List<BufferView> BufferViews;
@@ -474,8 +478,12 @@ internal static class GlbDataParser {
 	) {
 		int accIdx = GetInt(attrs, attrName, -1);
 		if (accIdx >= 0 && accIdx < ctx.Accessors.Count) {
+			Accessor accessor = ctx.Accessors[accIdx];
+			if (accessor.Count != vertCount) {
+				throw new FormatException($"glTF attribute '{attrName}' count {accessor.Count} does not match POSITION count {vertCount}.");
+			}
 			EnsurePadding(target, baseVertex, defaultValue);
-			target.AddRange(reader(ctx.Accessors[accIdx], ctx));
+			target.AddRange(reader(accessor, ctx));
 			hasFlag = true;
 		} else if (hasFlag) {
 			EnsurePadding(target, baseVertex + vertCount, defaultValue);
@@ -584,6 +592,7 @@ internal static class GlbDataParser {
 		}
 	}
 
+	/// <summary>Column-major 3x3 rotation matrix used to convert glTF node matrices to quaternions.</summary>
 	private readonly struct RotationMatrix3x3 {
 		public readonly float R00, R10, R20;
 		public readonly float R01, R11, R21;

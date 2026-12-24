@@ -5,7 +5,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="color-scheme" content="light dark">
 	<title>Assets &amp; Materials | Stationeers Prefab Kit</title>
-	<meta name="description" content="API reference for EmbeddedAssetPack, PrefabMaterialHelper, StandardBlendMode, PrefabSurfaceHelper, MaterialVariantCache, PrefabClothingHelper, and PrefabMeshNormalRepair in Stationeers Prefab Kit.">
+	<meta name="description" content="API reference for EmbeddedAssetPack, PrefabMaterialHelper, StandardBlendMode, PrefabSurfaceHelper, MaterialVariantCache, MaterialTintHelper, PrefabSwatchHelper, PrefabMeshNormalRepair, MeshPlaneSplitter, SplitPlaneMesh, and PrefabMeshOverrideHelper in Stationeers Prefab Kit.">
 	<link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -34,8 +34,11 @@
 				<li><a href="#prefab-material-helper"><code>PrefabMaterialHelper</code></a></li>
 				<li><a href="#prefab-surface-helper"><code>PrefabSurfaceHelper</code></a></li>
 				<li><a href="#material-variant-cache"><code>MaterialVariantCache&lt;TKey&gt;</code></a></li>
-				<li><a href="#prefab-clothing-helper"><code>PrefabClothingHelper</code></a></li>
+				<li><a href="#material-tint-helper"><code>MaterialTintHelper</code></a></li>
+				<li><a href="#prefab-swatch-helper"><code>PrefabSwatchHelper</code></a></li>
 				<li><a href="#prefab-mesh-normal-repair"><code>PrefabMeshNormalRepair</code></a></li>
+				<li><a href="#mesh-plane-splitter"><code>MeshPlaneSplitter</code></a></li>
+				<li><a href="#prefab-mesh-override-helper"><code>PrefabMeshOverrideHelper</code></a></li>
 			</ul>
 		</aside>
 
@@ -43,20 +46,24 @@
 			<section class="page-intro">
 				<h1>Assets &amp; Materials</h1>
 				<p class="lead">
-					Load embedded <code>.glb.gz</code>/<code>.glb</code>,
+					Helpers across <code>src/Assets/</code>, <code>src/Materials/</code>, and <code>src/Meshes/</code>:
+					load embedded <code>.glb.gz</code>/<code>.glb</code>,
 					<code>.dds.gz</code>/<code>.dds</code>/<code>.png</code>, and <code>.wav</code> assets from
-					<code>Assets/Build/</code>, build and cache Stationeers materials, re-texture clothing, and
-					repair mesh normals.
+					<code>Assets/Build/</code>; build, tint, swatch, and cache Stationeers materials; project
+					world-aligned UVs; repair normals; split meshes across a plane; and override live meshes.
 				</p>
 			</section>
 
 			<section aria-labelledby="embedded-asset-pack">
 				<h2 id="embedded-asset-pack"><code>EmbeddedAssetPack</code></h2>
-				<p class="decl">public sealed class EmbeddedAssetPack &middot; Stationeers.PrefabKit</p>
+				<p class="decl">public sealed class EmbeddedAssetPack &middot; Stationeers.PrefabKit &middot; src/Assets/EmbeddedAssetPack.cs</p>
 				<p>
 					Loads assets embedded in your mod DLL from <code>Assets/Build/</code>
 					(<code>.glb.gz</code>/<code>.glb</code>, <code>.dds.gz</code>/<code>.dds</code>/<code>.png</code>,
-					PCM or IMA-ADPCM <code>.wav</code>) for atomic single-DLL deployment.
+					PCM or IMA-ADPCM <code>.wav</code>) for atomic single-DLL deployment. Backed by internal pure-C#
+					decoders in <code>src/Assets/</code> (<code>GlbDataParser</code>, <code>GlbMeshTransformBaker</code>,
+					<code>GlbUnityBuilder</code>, <code>DdsTextureLoader</code>, <code>WavAudioDecoder</code>,
+					<code>MinimalJson</code>, and <code>BinaryAssetHelper</code>).
 				</p>
 
 				<div tabindex="0" role="region" aria-labelledby="asset-pack-caption" class="table-wrapper">
@@ -96,9 +103,14 @@
 								<td data-label="Behaviour">Loads an embedded <code>.glb.gz</code>/<code>.glb</code> and returns its first mesh with root-relative node transforms baked into vertices and normals.</td>
 							</tr>
 							<tr>
-								<td data-label="Member"><code>LoadTexture(params string[] candidates)</code> / <code>LoadTexture(bool mipChain = true, bool readable = false, params string[] candidates)</code></td>
+								<td data-label="Member"><code>LoadNamedMesh(string modelStem, string nodeName)</code></td>
+								<td data-label="Returns"><code>Mesh</code></td>
+								<td data-label="Behaviour">Resolves a specific named child mesh (case-insensitively) from a multi-object embedded <code>.glb.gz</code>/<code>.glb</code> with its root-relative node transform baked into vertices and normals. Returns <code>null</code> when headless or absent.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>LoadTexture(params string[] candidates)</code></td>
 								<td data-label="Returns"><code>Texture2D</code></td>
-								<td data-label="Behaviour">Loads and caches an embedded texture, preferring pre-compressed <code>.dds.gz</code>/<code>.dds</code> (DXT1/DXT5) over <code>.png</code> (runtime DXT compression when <code>readable</code> is <code>false</code> and dimensions are multiples of 4).</td>
+								<td data-label="Behaviour">Loads and caches an embedded texture with mipmaps enabled and GPU-only readback, preferring pre-compressed <code>.dds.gz</code>/<code>.dds</code> (DXT1/DXT5) over <code>.png</code> (runtime DXT compression when dimensions are multiples of 4).</td>
 							</tr>
 							<tr>
 								<td data-label="Member"><code>LoadAudioClip(params string[] candidates)</code></td>
@@ -124,6 +136,7 @@
 
 GameObject modelTemplate = Assets.LoadModel("MyCustomModel");
 Mesh bodyMesh = Assets.LoadMesh("MyCustomModel");
+Mesh doorMesh = Assets.LoadNamedMesh("MyCustomCabinet", "DoorLeft");
 Texture2D albedo = Assets.LoadTexture("colours");
 AudioClip clickSfx = Assets.LoadAudioClip("Audio/click");
 
@@ -133,15 +146,17 @@ Assets.Unload();</code></pre>
 
 			<section aria-labelledby="prefab-material-helper">
 				<h2 id="prefab-material-helper"><code>PrefabMaterialHelper</code></h2>
-				<p class="decl">public static class PrefabMaterialHelper &middot; Stationeers.PrefabKit</p>
+				<p class="decl">public static class PrefabMaterialHelper &middot; Stationeers.PrefabKit &middot; src/Materials/PrefabMaterialHelper.cs</p>
 				<p>
-					Resolves Stationeers' surface shader from vanilla prefabs, creates matte and cutout decal materials,
-					configures Unity <code>Standard</code> blend modes, instantiates and rebinds embedded
-					<code>.glb</code> models, and remaps pixels or RGB colour bands on CPU.
+					Resolves Stationeers' surface shader from vanilla prefabs, creates dark display glass, matte, glossy,
+					emissive (backed by internal <code>src/Materials/PrefabGlossyMaterialHelper.cs</code>), and cutout
+					decal materials, configures Unity <code>Standard</code> blend modes, instantiates and rebinds
+					embedded <code>.glb</code> models (backed by internal <code>src/Materials/BundleModelHelper.cs</code>),
+					and remaps pixels or RGB colour bands on CPU.
 				</p>
 
 				<h3 id="standard-blend-mode"><code>StandardBlendMode</code></h3>
-				<p class="decl">public enum StandardBlendMode &middot; Stationeers.PrefabKit</p>
+				<p class="decl">public enum StandardBlendMode &middot; Stationeers.PrefabKit &middot; src/Materials/PrefabMaterialHelper.cs</p>
 				<div tabindex="0" role="region" aria-labelledby="blend-mode-caption" class="table-wrapper">
 					<table>
 						<caption id="blend-mode-caption">StandardBlendMode values</caption>
@@ -185,6 +200,16 @@ Assets.Unload();</code></pre>
 						</thead>
 						<tbody>
 							<tr>
+								<td data-label="Signature"><code>GetOrCreateDarkGlassMaterial()</code></td>
+								<td data-label="Returns"><code>Material</code></td>
+								<td data-label="Behaviour">
+									Returns a cached dark low-glare <code>Standard</code> material
+									(<code>metallic: 0.15f</code>, <code>glossiness: 0.72f</code>,
+									<code>HideAndDontSave</code>) for unpowered CRT/LCD display glass. Destroyed on
+									<code>Reset()</code>. Returns <code>null</code> on headless servers.
+								</td>
+							</tr>
+							<tr>
 								<td data-label="Signature"><code>CreateMatteMaterial(Thing owner, string name = null, float glossiness = 0.15f, float metallic = 0f)</code></td>
 								<td data-label="Returns"><code>Material</code></td>
 								<td data-label="Behaviour">
@@ -194,11 +219,33 @@ Assets.Unload();</code></pre>
 								</td>
 							</tr>
 							<tr>
+								<td data-label="Signature"><code>CreateGlossyMaterial(string name, Color color, float metallic = 0.2f, float glossiness = 0.9f, Texture2D albedo = null, bool useStationeersTemplate = false, HideFlags hideFlags = HideFlags.HideAndDontSave)</code></td>
+								<td data-label="Returns"><code>Material</code></td>
+								<td data-label="Behaviour">
+									Creates a glossy or metallic <code>Standard</code>/<code>StandardInstanced</code> material
+									(backed by <code>PrefabGlossyMaterialHelper</code>) with specular highlights and glossy
+									reflections enabled, optional albedo texture, and emission disabled. When
+									<code>useStationeersTemplate</code> is <code>true</code>, clones
+									<code>ItemSprayCanWhite.PaintMaterial</code>. Returns <code>null</code> when headless.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>CreateEmissiveMaterial(string name, Color color, float emissionIntensity = 1.45f, float metallic = 0.05f, float glossiness = 0.86f, Color? emissionColor = null, bool useStationeersTemplate = false, HideFlags hideFlags = HideFlags.HideAndDontSave)</code></td>
+								<td data-label="Returns"><code>Material</code></td>
+								<td data-label="Behaviour">
+									Creates a glossy emissive <code>Standard</code>/<code>StandardInstanced</code> material
+									(backed by <code>PrefabGlossyMaterialHelper</code>) with <code>_EMISSION</code> enabled,
+									<code>RealtimeEmissive</code> GI flags, and <code>_EmissionColor</code> set to
+									<code>emissionColor ?? color * emissionIntensity</code>. Returns <code>null</code> when
+									headless.
+								</td>
+							</tr>
+							<tr>
 								<td data-label="Signature"><code>CreateCutoutDecalMaterial(Material sourceTemplate = null, float cutoff = 0.35f, float glossiness = 0.15f, float metallic = 0f, HideFlags hideFlags = HideFlags.None)</code></td>
 								<td data-label="Returns"><code>Material</code></td>
 								<td data-label="Behaviour">
 									Creates a deferred-lit <code>Standard</code> Cutout material for flush decals and icons
-									(receives room lighting/shadows, discards transparent pixels). Clones
+									(receives room lighting and shadows, discards transparent pixels). Clones
 									<code>sourceTemplate</code> if given. Returns <code>null</code> when headless or no shader
 									is found.
 								</td>
@@ -275,17 +322,6 @@ Assets.Unload();</code></pre>
 								</td>
 							</tr>
 							<tr>
-								<td data-label="Signature"><code>ApplyBundleMeshAndMaterials(GameObject target, GameObject bundleModel, Thing vanillaTemplate = null, bool trackForReset = true)</code></td>
-								<td data-label="Returns"><code>bool</code></td>
-								<td data-label="Behaviour">
-									Copies the first <code>MeshFilter.sharedMesh</code> and mapped
-									<code>MeshRenderer.sharedMaterials</code> from <code>bundleModel</code> onto
-									<code>target</code>, rebinding shaders to <code>ResolveStationeersShader</code> and
-									optionally tracking cloned materials for <code>Reset()</code>. Returns <code>false</code>
-									on headless servers or when nothing was applied.
-								</td>
-							</tr>
-							<tr>
 								<td data-label="Signature"><code>InstantiateBundleModel(Thing target, GameObject bundleModel, Thing vanillaTemplate = null, Vector3? eulerCorrection = null, bool alignToVanillaBounds = true, bool trackForReset = true, bool preserveBundleTransform = false)</code></td>
 								<td data-label="Returns"><code>GameObject</code></td>
 								<td data-label="Behaviour">
@@ -301,7 +337,7 @@ Assets.Unload();</code></pre>
 								<td data-label="Signature"><code>Reset()</code></td>
 								<td data-label="Returns"><code>void</code></td>
 								<td data-label="Behaviour">
-									Destroys cloned materials tracked by <code>ApplyBundleMeshAndMaterials</code> and
+									Destroys the cached dark glass material and any cloned materials tracked by
 									<code>InstantiateBundleModel</code> (called by <code>PrefabCloneHelper.Reset()</code>).
 								</td>
 							</tr>
@@ -343,11 +379,12 @@ Texture2D paintedAlbedo = PrefabMaterialHelper.RemapColorBand(
 
 			<section aria-labelledby="prefab-surface-helper">
 				<h2 id="prefab-surface-helper"><code>PrefabSurfaceHelper</code></h2>
-				<p class="decl">public static class PrefabSurfaceHelper &middot; Stationeers.PrefabKit</p>
+				<p class="decl">public static class PrefabSurfaceHelper &middot; Stationeers.PrefabKit &middot; src/Materials/PrefabSurfaceHelper.cs</p>
 				<p>
 					Creates <code>StandardInstanced</code> textured/normal-mapped surface materials, strips Blender
-					numeric suffixes, remaps model materials from vanilla sources, and swaps material slots while keeping
-					<code>ThingRenderer</code> in sync.
+					numeric suffixes, remaps model materials from vanilla sources, swaps material slots while keeping
+					<code>ThingRenderer</code> in sync, and projects world-aligned box UVs (backed by internal
+					<code>src/Meshes/PrefabWorldUvHelper.cs</code>).
 				</p>
 
 				<div tabindex="0" role="region" aria-labelledby="surface-helper-caption" class="table-wrapper">
@@ -401,6 +438,17 @@ Texture2D paintedAlbedo = PrefabMaterialHelper.RemapColorBand(
 									<code>PrefabRegistryHelper.ApplySharedMaterials</code>. No-op on headless servers.
 								</td>
 							</tr>
+							<tr>
+								<td data-label="Signature"><code>ApplyWorldAlignedUvs(MeshFilter filter, MeshRenderer renderer, Func&lt;string, bool&gt; slotPredicate, float tileMeters = 2.0f)</code></td>
+								<td data-label="Returns"><code>Mesh</code></td>
+								<td data-label="Behaviour">
+									Clones <code>filter</code>'s readable mesh (via <code>PrefabWorldUvHelper</code>), projects
+									world-space box-mapped UVs tiled every <code>tileMeters</code> onto vertices of submeshes
+									whose material name matches <code>slotPredicate</code>, assigns the clone to
+									<code>filter</code>, and returns it so the caller can destroy it on cleanup. Returns
+									<code>null</code> when headless, unreadable, or no submesh matches.
+								</td>
+							</tr>
 						</tbody>
 					</table>
 				</div>
@@ -408,7 +456,7 @@ Texture2D paintedAlbedo = PrefabMaterialHelper.RemapColorBand(
 
 			<section aria-labelledby="material-variant-cache">
 				<h2 id="material-variant-cache"><code>MaterialVariantCache&lt;TKey&gt;</code></h2>
-				<p class="decl">public sealed class MaterialVariantCache&lt;TKey&gt; &middot; Stationeers.PrefabKit</p>
+				<p class="decl">public sealed class MaterialVariantCache&lt;TKey&gt; &middot; Stationeers.PrefabKit &middot; src/Materials/MaterialVariantCache.cs</p>
 				<p>
 					Caches cloned <code>Material</code> variants keyed by <code>(BaseMaterial, TKey)</code> with paired
 					owned <code>Texture2D</code> tracking. Marks owned assets <code>HideFlags.HideAndDontSave</code> and
@@ -474,17 +522,17 @@ Texture2D paintedAlbedo = PrefabMaterialHelper.RemapColorBand(
 				</div>
 			</section>
 
-			<section aria-labelledby="prefab-clothing-helper">
-				<h2 id="prefab-clothing-helper"><code>PrefabClothingHelper</code></h2>
-				<p class="decl">public static class PrefabClothingHelper &middot; Stationeers.PrefabKit</p>
+			<section aria-labelledby="material-tint-helper">
+				<h2 id="material-tint-helper"><code>MaterialTintHelper</code></h2>
+				<p class="decl">public static class MaterialTintHelper &middot; Stationeers.PrefabKit &middot; src/Materials/MaterialTintHelper.cs</p>
 				<p>
-					Re-textures cloned equipment hierarchies and clones worn <code>ClothingItem</code> meshes under a
-					dormant root without mutating vanilla prefabs. Disposed by <code>PrefabCloneHelper.Reset()</code>.
+					Applies cached colour tints across every <code>Renderer</code> in a cloned prefab hierarchy via a
+					<code>MaterialVariantCache&lt;Color32&gt;</code>.
 				</p>
 
-				<div tabindex="0" role="region" aria-labelledby="clothing-helper-caption" class="table-wrapper">
+				<div tabindex="0" role="region" aria-labelledby="tint-helper-caption" class="table-wrapper">
 					<table>
-						<caption id="clothing-helper-caption">PrefabClothingHelper methods</caption>
+						<caption id="tint-helper-caption">MaterialTintHelper methods</caption>
 						<thead>
 							<tr>
 								<th scope="col">Signature</th>
@@ -494,46 +542,57 @@ Texture2D paintedAlbedo = PrefabMaterialHelper.RemapColorBand(
 						</thead>
 						<tbody>
 							<tr>
-								<td data-label="Signature"><code>TrackAsset(Object asset)</code></td>
+								<td data-label="Signature"><code>ApplyColorTint(GameObject root, Color tint, MaterialVariantCache&lt;Color32&gt; cache, float blend = 0.72f)</code></td>
 								<td data-label="Returns"><code>void</code></td>
 								<td data-label="Behaviour">
-									Tracks a runtime Unity <code>Object</code> for disposal on <code>Reset()</code>.
+									Replaces each renderer's <code>sharedMaterials</code> beneath <code>root</code> with a
+									cached variant whose <code>_Color</code> is interpolated towards <code>tint</code> by
+									<code>blend</code>. Use separate caches if you need distinct <code>blend</code> values for
+									the same colour. No-op on headless servers.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section aria-labelledby="prefab-swatch-helper">
+				<h2 id="prefab-swatch-helper"><code>PrefabSwatchHelper</code></h2>
+				<p class="decl">public static class PrefabSwatchHelper &middot; Stationeers.PrefabKit &middot; src/Materials/PrefabSwatchHelper.cs</p>
+				<p>
+					Applies vanilla <code>ColorType</code> paint swatches onto prefabs and binds single-material custom
+					item meshes with automatic bounds fitting and 3D thumbnail rendering.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="swatch-helper-caption" class="table-wrapper">
+					<table>
+						<caption id="swatch-helper-caption">PrefabSwatchHelper methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>ApplySwatch(Thing prefab, ColorType colorType, bool setInteractColor = false)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Resolves <code>GameManager.GetColorSwatch((int)colorType)</code> and assigns
+									<code>prefab.CustomColor</code>, <code>prefab.PaintableMaterial</code>, and (when
+									<code>setInteractColor</code> is <code>true</code>) <code>prefab.InteractColor.State</code>.
 								</td>
 							</tr>
 							<tr>
-								<td data-label="Signature"><code>ApplyTextureToHierarchy(GameObject root, Texture2D texture, string materialHint, bool fallbackIndexZero = false)</code></td>
-								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Signature"><code>ApplySingleMeshWithSwatch(Thing prefab, Mesh mesh, ColorType colorType, Vector3 viewDir, Thing fallbackSource = null, float cameraRollDeg = 0f)</code></td>
+								<td data-label="Returns"><code>Sprite</code></td>
 								<td data-label="Behaviour">
-									Clones materials matching <code>materialHint</code> (against material or main texture
-									name) on all <code>Renderer</code>s under <code>root</code>, assigns
-									<code>texture</code> to <code>mainTexture</code>, and optionally falls back to material
-									slot 0 when no slot matches. No-op on headless servers.
-								</td>
-							</tr>
-							<tr>
-								<td data-label="Signature"><code>ReplaceClothingItemTextureInPlace(ClothingItem item, Texture2D texture)</code></td>
-								<td data-label="Returns"><code>void</code></td>
-								<td data-label="Behaviour">
-									Clones and re-textures non-skin materials on <code>item.SkinnedMeshRenderer</code> in
-									place, skipping <code>item.SkinMaterialIndex</code>. No-op on headless servers.
-								</td>
-							</tr>
-							<tr>
-								<td data-label="Signature"><code>CloneClothingItemWithTexture(ClothingItem sourceItem, string cloneName, Texture2D texture, params string[] materialHints)</code></td>
-								<td data-label="Returns"><code>ClothingItem</code></td>
-								<td data-label="Behaviour">
-									Clones <code>sourceItem</code> and its worn <code>SkinnedMeshRenderer</code> under a
-									hidden dormant holder, applying <code>texture</code> to matching non-skin materials
-									(falling back to all non-skin slots if no hint matches). On headless servers, returns
-									the cloned <code>ClothingItem</code> without instantiating mesh visuals.
-								</td>
-							</tr>
-							<tr>
-								<td data-label="Signature"><code>Reset()</code></td>
-								<td data-label="Returns"><code>void</code></td>
-								<td data-label="Behaviour">
-									Destroys tracked materials, cloned clothing items, and the hidden worn-mesh holder (called
-									by <code>PrefabCloneHelper.Reset()</code>).
+									Applies <code>colorType</code>, assigns <code>mesh</code> and the swatch material onto the
+									prefab's primary <code>MeshFilter</code>/<code>MeshRenderer</code>, rebuilds
+									<code>Thing.Renderers</code>, fits bounds (stripping mesh colliders and adding a
+									<code>BoxCollider</code> if missing), and renders a tracked 3D thumbnail. Returns
+									<code>null</code> on headless servers.
 								</td>
 							</tr>
 						</tbody>
@@ -543,7 +602,7 @@ Texture2D paintedAlbedo = PrefabMaterialHelper.RemapColorBand(
 
 			<section aria-labelledby="prefab-mesh-normal-repair">
 				<h2 id="prefab-mesh-normal-repair"><code>PrefabMeshNormalRepair</code></h2>
-				<p class="decl">public static class PrefabMeshNormalRepair &middot; Stationeers.PrefabKit</p>
+				<p class="decl">public static class PrefabMeshNormalRepair &middot; Stationeers.PrefabKit &middot; src/Meshes/PrefabMeshNormalRepair.cs</p>
 				<p>
 					Repairs inverted or degenerate vertex normals on readable meshes; caches owned clones for disposal
 					via <code>Reset()</code> (called by <code>PrefabCloneHelper.Reset()</code>).
@@ -585,6 +644,138 @@ Texture2D paintedAlbedo = PrefabMaterialHelper.RemapColorBand(
 								<td data-label="Returns"><code>void</code></td>
 								<td data-label="Behaviour">
 									Destroys all owned repaired mesh clones and clears the repair cache.
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section aria-labelledby="mesh-plane-splitter">
+				<h2 id="mesh-plane-splitter"><code>MeshPlaneSplitter</code></h2>
+				<p class="decl">public static class MeshPlaneSplitter &middot; Stationeers.PrefabKit &middot; src/Meshes/MeshPlaneSplitter.cs</p>
+				<p>
+					Clips readable meshes along a target-space <code>Z = 0</code> plane so front (positive-Z) and rear
+					(negative-Z) faces can receive independent materials. Cached split meshes are marked
+					<code>HideAndDontSave</code> and disposed by <code>PrefabCloneHelper.Reset()</code>.
+				</p>
+
+				<h3 id="split-plane-mesh"><code>SplitPlaneMesh</code></h3>
+				<p class="decl">public sealed class SplitPlaneMesh &middot; Stationeers.PrefabKit &middot; src/Meshes/MeshPlaneSplitter.cs</p>
+				<div tabindex="0" role="region" aria-labelledby="split-plane-mesh-caption" class="table-wrapper">
+					<table>
+						<caption id="split-plane-mesh-caption">SplitPlaneMesh properties and constructor</caption>
+						<thead>
+							<tr>
+								<th scope="col">Member</th>
+								<th scope="col">Type</th>
+								<th scope="col">Purpose</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Member"><code>Mesh</code></td>
+								<td data-label="Type"><code>Mesh</code></td>
+								<td data-label="Purpose">Owned split mesh instance containing clipped submeshes.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>SourceSubmesh</code></td>
+								<td data-label="Type"><code>IReadOnlyList&lt;int&gt;</code></td>
+								<td data-label="Purpose">Maps each output submesh index back to its original source submesh index.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>IsSplitSubmesh</code></td>
+								<td data-label="Type"><code>IReadOnlyList&lt;bool&gt;</code></td>
+								<td data-label="Purpose">Indicates whether each output submesh was clipped across the split plane.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>IsNegativeSide</code></td>
+								<td data-label="Type"><code>IReadOnlyList&lt;bool&gt;</code></td>
+								<td data-label="Purpose">Indicates whether each clipped output submesh lies on the negative-Z side.</td>
+							</tr>
+							<tr>
+								<td data-label="Member"><code>SplitPlaneMesh(Mesh mesh, int[] sourceSubmesh, bool[] isSplitSubmesh, bool[] isNegativeSide)</code></td>
+								<td data-label="Type">Constructor</td>
+								<td data-label="Purpose">Initialises a split-mesh descriptor wrapping read-only submesh metadata arrays.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<h3>Methods</h3>
+				<div tabindex="0" role="region" aria-labelledby="plane-splitter-methods-caption" class="table-wrapper">
+					<table>
+						<caption id="plane-splitter-methods-caption">MeshPlaneSplitter methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>GetOrCreate(Mesh source, Matrix4x4 meshToPlaneSpace, int submeshMask)</code></td>
+								<td data-label="Returns"><code>SplitPlaneMesh</code></td>
+								<td data-label="Behaviour">
+									Returns a cached <code>SplitPlaneMesh</code> where each submesh bit set in
+									<code>submeshMask</code> is clipped across the <code>Z = 0</code> plane of
+									<code>meshToPlaneSpace</code> into positive-Z and negative-Z submeshes (interpolating
+									positions, normals, tangents, and UV0). Returns <code>null</code> when headless,
+									unreadable, or <code>submeshMask == 0</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Reset()</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Destroys all cached split meshes and clears the cache (called by
+									<code>PrefabCloneHelper.Reset()</code>).
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section aria-labelledby="prefab-mesh-override-helper">
+				<h2 id="prefab-mesh-override-helper"><code>PrefabMeshOverrideHelper</code></h2>
+				<p class="decl">public static class PrefabMeshOverrideHelper &middot; Stationeers.PrefabKit &middot; src/Meshes/PrefabMeshOverrideHelper.cs</p>
+				<p>
+					Swaps meshes on live <code>Thing</code> instances while keeping <code>ThingRenderer.SharedMesh</code>
+					in sync, and registers additional child renderers in <code>Thing._customMaterials</code> so
+					Stationeers' spray paint updates them cleanly.
+				</p>
+
+				<div tabindex="0" role="region" aria-labelledby="mesh-override-caption" class="table-wrapper">
+					<table>
+						<caption id="mesh-override-caption">PrefabMeshOverrideHelper methods</caption>
+						<thead>
+							<tr>
+								<th scope="col">Signature</th>
+								<th scope="col">Returns</th>
+								<th scope="col">Behaviour</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>SwapRendererMesh(Thing owner, Transform target, Mesh mesh)</code></td>
+								<td data-label="Returns"><code>void</code></td>
+								<td data-label="Behaviour">
+									Replaces <code>target</code>'s <code>MeshFilter.sharedMesh</code> with <code>mesh</code>
+									and synchronises the matching <code>ThingRenderer.SharedMesh</code> on <code>owner</code>.
+									No-op on headless servers.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>RegisterPaintableRenderer(Thing owner, MeshRenderer renderer, Func&lt;int, bool&gt; isPaintableSubmesh = null)</code></td>
+								<td data-label="Returns"><code>ThingRenderer</code></td>
+								<td data-label="Behaviour">
+									Ensures <code>renderer</code> is wrapped in <code>owner.Renderers</code>, initialises
+									property dictionaries, and appends <code>CustomColorMapping</code> entries to
+									<code>owner._customMaterials</code> for paintable submeshes matching
+									<code>isPaintableSubmesh</code> (skipping non-paintable materials like glass). Returns
+									<code>null</code> when headless.
 								</td>
 							</tr>
 						</tbody>

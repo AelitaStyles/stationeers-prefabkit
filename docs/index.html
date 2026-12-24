@@ -5,7 +5,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="color-scheme" content="light dark">
 	<title>Overview | Stationeers Prefab Kit</title>
-	<meta name="description" content="Source-only MSBuild package for Stationeers BepInEx and StationeersLaunchPad mods: prefab cloning, registration, kit retirement, localisation, Stationpedia, recipes, embedded assets, materials, clothing, mesh repair, and off-screen 3D thumbnails.">
+	<meta name="description" content="Source-only MSBuild package for Stationeers BepInEx and StationeersLaunchPad mods: prefab cloning, registration, standalone circuitboards, firmware disks, slots and hinged doors, programmatic logic units, kit retirement, localisation, Stationpedia, recipes, traders, embedded assets, materials, meshes, and off-screen 3D thumbnails.">
 	<link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -30,7 +30,7 @@
 		<aside class="page-toc" aria-label="On this page">
 			<p class="page-toc-title">On this page</p>
 			<ul>
-				<li><a href="#classes">Classes</a></li>
+				<li><a href="#classes">Classes &amp; domain folders</a></li>
 				<li><a href="#installation">Installation</a></li>
 				<li><a href="#quick-start">Quick start</a></li>
 				<li><a href="#invariants">Stationeers invariants</a></li>
@@ -42,91 +42,165 @@
 				<h1>Stationeers Prefab Kit</h1>
 				<p class="lead">
 					Source-only MSBuild package for Stationeers BepInEx and StationeersLaunchPad mods.
-					Imported as a <code>.props</code> file so the C# sources compile directly into your mod DLL,
-					avoiding extra Workshop dependencies and BepInEx assembly version clashes. Visual helpers
-					short-circuit on headless servers.
+					Imported as a <code>.props</code> file so the C# sources across all eight domain folders under
+					<code>src/</code> compile directly into your mod DLL, avoiding extra Workshop dependencies and
+					BepInEx assembly version clashes. Visual helpers short-circuit on headless servers.
 				</p>
 			</section>
 
 			<section aria-labelledby="classes">
-				<h2 id="classes">Classes</h2>
+				<h2 id="classes">Classes &amp; domain folders</h2>
+				<p>
+					All public types live in namespace <code>Stationeers.PrefabKit</code> and are organised under eight
+					domain folders: <code>src/Cloning/</code>, <code>src/Prefabs/</code>, <code>src/LogicUnits/</code>,
+					<code>src/Metadata/</code>, <code>src/Assets/</code>, <code>src/Materials/</code>,
+					<code>src/Meshes/</code>, and <code>src/Thumbnails/</code>.
+				</p>
 				<div tabindex="0" role="region" aria-labelledby="class-map-caption" class="table-wrapper">
 					<table>
-						<caption id="class-map-caption">Classes in Stationeers.PrefabKit</caption>
+						<caption id="class-map-caption">Public classes and domain folders in Stationeers.PrefabKit</caption>
 						<thead>
 							<tr>
+								<th scope="col">Folder</th>
 								<th scope="col">Class</th>
 								<th scope="col">Purpose</th>
 							</tr>
 						</thead>
 						<tbody>
 							<tr>
+								<td data-label="Folder"><code>src/Cloning/</code></td>
 								<td data-label="Class"><code><a href="./prefabs.html#prefab-clone-helper">PrefabCloneHelper</a></code></td>
-								<td data-label="Purpose">Dormant cloning (<code>CloneDormant</code>, <code>CloneDormantWithSwap&lt;TSource, TTarget&gt;</code>), one-call <code>CloneAndRegister</code> with optional PCB accent recolouring and thumbnail rendering, and unified <code>Reset()</code>.</td>
+								<td data-label="Purpose">Dormant cloning (<code>CloneDormant</code>, <code>CloneDormantWithSwap&lt;TSource, TTarget&gt;</code>), one-call <code>CloneAndRegister</code> and <code>CloneAndRegisterWithSwap</code> with optional PCB accent recolouring and 3D thumbnails, and unified <code>Reset()</code>.</td>
 							</tr>
 							<tr>
+								<td data-label="Folder"><code>src/Cloning/</code></td>
 								<td data-label="Class"><code><a href="./prefabs.html#prefab-registry-helper">PrefabRegistryHelper</a></code></td>
-								<td data-label="Purpose">Headless detection, kit cloning, craftable and structure registration, <code>InputPrefabs</code> sync, mesh/LOD stripping, build-state and renderer setup, <code>SmallGrid</code> connections, blueprint mesh swapping, constructable helpers, bounds fitting, and mesh/child inspection.</td>
+								<td data-label="Purpose">Headless detection, kit cloning, craftable and structure registration, <code>InputPrefabs</code> sync, mesh and visual stripping, build-state and renderer setup, <code>SmallGrid</code> connections, blueprint mesh swapping, constructable helpers, bounds fitting, and mesh/child inspection.</td>
 							</tr>
 							<tr>
-								<td data-label="Class"><code><a href="./prefabs.html#prefab-kit-retirer">PrefabKitRetirer</a></code></td>
-								<td data-label="Purpose">Retires superseded kits and prefabs from spawn menus, fabricators, and Stationpedia while preserving save compatibility and rebinding constructor lookups.</td>
+								<td data-label="Folder"><code>src/Prefabs/</code></td>
+								<td data-label="Class"><code><a href="./prefabs.html#circuitboard-prefab-registrar">CircuitboardPrefabRegistrar&lt;TBoard&gt;</a></code></td>
+								<td data-label="Purpose">Turnkey registrar cloning <code>CircuitboardGasDisplay</code> into a standalone custom circuitboard with accent hue, component attachment, localisation, and Electronics Printer recipe.</td>
 							</tr>
 							<tr>
+								<td data-label="Folder"><code>src/Prefabs/</code></td>
+								<td data-label="Class"><code><a href="./prefabs.html#standalone-circuitboard-helper">StandaloneCircuitboardHelper</a></code></td>
+								<td data-label="Purpose">Thread-safe registry with lazily installed Harmony patches that suppress vanilla <code>GasDisplay</code>, <code>Circuitboard</code>, and <code>Motherboard</code> device-linking logic; unpatches cleanly via <code>Shutdown()</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Folder"><code>src/Prefabs/</code></td>
+								<td data-label="Class"><code><a href="./prefabs.html#firmware-disk-prefab-helper">FirmwareDiskPrefabHelper</a></code></td>
+								<td data-label="Purpose">Clones vanilla <code>ItemDataDisk</code> into colour-tinted, non-craftable firmware floppy prefabs with rendered 3D thumbnails.</td>
+							</tr>
+							<tr>
+								<td data-label="Folder"><code>src/Prefabs/</code></td>
+								<td data-label="Class"><code><a href="./prefabs.html#prefab-slot-helper">PrefabSlotHelper</a></code></td>
+								<td data-label="Purpose">Adds trigger-backed storage <code>Slot</code>s, outer-edge hinged door pivots, and client or headless <code>InteractableType.Open</code> interactables.</td>
+							</tr>
+							<tr>
+								<td data-label="Folder"><code>src/Prefabs/</code></td>
+								<td data-label="Class"><code><a href="./prefabs.html#prefab-clothing-helper">PrefabClothingHelper</a></code></td>
+								<td data-label="Purpose">Re-textures cloned equipment hierarchies and clones worn <code>ClothingItem</code> meshes under a dormant root without mutating vanilla prefabs.</td>
+							</tr>
+							<tr>
+								<td data-label="Folder"><code>src/LogicUnits/</code></td>
+								<td data-label="Class"><code><a href="./prefabs.html#logic-unit-prefab-builder">LogicUnitPrefabBuilder</a></code>, <code><a href="./prefabs.html#logic-unit-spec">LogicUnitSpec</a></code>, <code><a href="./prefabs.html#logic-screw-spec">LogicScrewSpec</a></code> &amp; <code><a href="./prefabs.html#logic-connection-mode">LogicConnectionMode</a></code></td>
+								<td data-label="Purpose">Programmatically builds custom <code>LogicUnitBase</code> prefabs with port-matched vanilla IC housings, 3D vector silkscreen lettering, labelled screw terminals, matching blueprint ghosts, and 3D thumbnails.</td>
+							</tr>
+							<tr>
+								<td data-label="Folder"><code>src/LogicUnits/</code></td>
+								<td data-label="Class"><code><a href="./prefabs.html#logic-unit-face-layout">LogicUnitFaceLayout</a></code></td>
+								<td data-label="Purpose">Pure-math faceplate grid layout and recommended screw scaling for programmatic logic buildables.</td>
+							</tr>
+							<tr>
+								<td data-label="Folder"><code>src/LogicUnits/</code></td>
+								<td data-label="Class"><code><a href="./prefabs.html#logic-unit-vector-font">LogicUnitVectorFont</a></code></td>
+								<td data-label="Purpose">Generates 3D vector triangle geometry in Stationeers' native 5&times;5 geometric block typeface for logic unit faceplates.</td>
+							</tr>
+							<tr>
+								<td data-label="Folder"><code>src/Metadata/</code></td>
 								<td data-label="Class"><code><a href="./recipes-metadata.html#prefab-localization">PrefabLocalization</a></code></td>
 								<td data-label="Purpose">Registers, ensures, and renames thing names, descriptions, and slot labels in active and fallback tables; reapplies entries on XML language reload.</td>
 							</tr>
 							<tr>
+								<td data-label="Folder"><code>src/Metadata/</code></td>
 								<td data-label="Class"><code><a href="./recipes-metadata.html#prefab-stationpedia">PrefabStationpedia</a></code></td>
-								<td data-label="Purpose">Declarative custom Stationpedia guide, lore, and filtered pages; reapplies on <code>Stationpedia.Regenerate</code>.</td>
+								<td data-label="Purpose">Declarative custom Stationpedia guide and filtered pages; reapplies automatically on <code>Stationpedia.Regenerate</code>.</td>
 							</tr>
 							<tr>
+								<td data-label="Folder"><code>src/Metadata/</code></td>
 								<td data-label="Class"><code><a href="./recipes-metadata.html#prefab-recipe-helper">PrefabRecipeHelper</a></code></td>
-								<td data-label="Purpose">Duplicate-guarded recipe injection into fabricator <code>DynamicThingRecipeComparable</code> tables.</td>
+								<td data-label="Purpose">Duplicate-guarded recipe injection into fabricator <code>DynamicThingRecipeComparable</code> and <code>ItemRecipeComparable</code> (e.g. Chemistry Station) tables.</td>
 							</tr>
 							<tr>
-								<td data-label="Class"><code><a href="./recipes-metadata.html#standalone-circuitboard-helper">StandaloneCircuitboardHelper</a></code></td>
-								<td data-label="Purpose">Suppresses vanilla <code>GasDisplay</code> / <code>Circuitboard</code> / <code>Motherboard</code> logic for custom standalone Console circuitboards.</td>
+								<td data-label="Folder"><code>src/Metadata/</code></td>
+								<td data-label="Class"><code><a href="./recipes-metadata.html#prefab-kit-retirer">PrefabKitRetirer</a></code></td>
+								<td data-label="Purpose">Retires superseded kits and prefabs from spawn menus, fabricators, and Stationpedia while preserving save compatibility and rebinding constructor lookups.</td>
 							</tr>
 							<tr>
+								<td data-label="Folder"><code>src/Metadata/</code></td>
+								<td data-label="Class"><code><a href="./recipes-metadata.html#trader-registration-helper">TraderRegistrationHelper</a></code></td>
+								<td data-label="Purpose">Idempotent builder, registration, and load-order-independent cross-mod merge helper for custom Stationeers <code>TraderData</code> catalogues.</td>
+							</tr>
+							<tr>
+								<td data-label="Folder"><code>src/Assets/</code></td>
 								<td data-label="Class"><code><a href="./materials-assets.html#embedded-asset-pack">EmbeddedAssetPack</a></code></td>
-								<td data-label="Purpose">Reads embedded resources and caches <code>.glb.gz</code>/<code>.glb</code> models and meshes, <code>.dds.gz</code>/<code>.dds</code>/<code>.png</code> textures, and <code>.wav</code> audio clips.</td>
+								<td data-label="Purpose">Reads embedded resources and caches <code>.glb.gz</code>/<code>.glb</code> models and baked meshes (first or named child), <code>.dds.gz</code>/<code>.dds</code>/<code>.png</code> textures, and <code>.wav</code> audio clips.</td>
 							</tr>
 							<tr>
+								<td data-label="Folder"><code>src/Materials/</code></td>
 								<td data-label="Class"><code><a href="./materials-assets.html#prefab-material-helper">PrefabMaterialHelper</a></code> &amp; <code><a href="./materials-assets.html#standard-blend-mode">StandardBlendMode</a></code></td>
-								<td data-label="Purpose">Resolves vanilla surface shaders, creates matte and cutout decal materials, sets <code>Standard</code> blend modes, instantiates and rebinds bundle models, and remaps pixels or RGB colour bands on CPU.</td>
+								<td data-label="Purpose">Resolves vanilla shaders, creates dark glass, matte, glossy, emissive (via internal <code>PrefabGlossyMaterialHelper</code>), and cutout decal materials, configures <code>Standard</code> blend modes, instantiates bundle models, and remaps pixels or colour bands on CPU.</td>
 							</tr>
 							<tr>
+								<td data-label="Folder"><code>src/Materials/</code></td>
 								<td data-label="Class"><code><a href="./materials-assets.html#prefab-surface-helper">PrefabSurfaceHelper</a></code></td>
-								<td data-label="Purpose">Creates <code>StandardInstanced</code> textured/normal-mapped materials, strips Blender suffixes, remaps model materials from vanilla sources, and swaps material slots while syncing <code>ThingRenderer</code>.</td>
+								<td data-label="Purpose">Creates <code>StandardInstanced</code> textured/normal-mapped materials, strips Blender suffixes, remaps model materials from vanilla sources, swaps material slots while syncing <code>ThingRenderer</code>, and projects world-aligned box UVs (via internal <code>PrefabWorldUvHelper</code>).</td>
 							</tr>
 							<tr>
-								<td data-label="Class"><code><a href="./materials-assets.html#material-variant-cache">MaterialVariantCache&lt;TKey&gt;</a></code></td>
-								<td data-label="Purpose">Caches cloned <code>Material</code> variants keyed by <code>(BaseMaterial, TKey)</code> with owned <code>Texture2D</code> tracking and disposal via <code>Clear()</code>.</td>
+								<td data-label="Folder"><code>src/Materials/</code></td>
+								<td data-label="Class"><code><a href="./materials-assets.html#material-variant-cache">MaterialVariantCache&lt;TKey&gt;</a></code> &amp; <code><a href="./materials-assets.html#material-tint-helper">MaterialTintHelper</a></code></td>
+								<td data-label="Purpose">Caches cloned <code>Material</code> variants keyed by <code>(BaseMaterial, TKey)</code> with owned <code>Texture2D</code> tracking, plus cached colour-tint application across renderer hierarchies.</td>
 							</tr>
 							<tr>
-								<td data-label="Class"><code><a href="./materials-assets.html#prefab-clothing-helper">PrefabClothingHelper</a></code></td>
-								<td data-label="Purpose">Re-textures cloned equipment hierarchies and clones worn <code>ClothingItem</code> meshes under a dormant root without mutating vanilla prefabs.</td>
+								<td data-label="Folder"><code>src/Materials/</code></td>
+								<td data-label="Class"><code><a href="./materials-assets.html#prefab-swatch-helper">PrefabSwatchHelper</a></code></td>
+								<td data-label="Purpose">Applies vanilla <code>ColorType</code> swatches and binds single-material custom meshes with bounds fitting and 3D thumbnail rendering.</td>
 							</tr>
 							<tr>
-								<td data-label="Class"><code><a href="./materials-assets.html#prefab-mesh-normal-repair">PrefabMeshNormalRepair</a></code></td>
-								<td data-label="Purpose">Repairs inverted or degenerate vertex normals on readable meshes; caches owned clones for disposal on <code>Reset()</code>.</td>
-							</tr>
-							<tr>
+								<td data-label="Folder"><code>src/Materials/</code></td>
 								<td data-label="Class"><code><a href="./textures-thumbnails.html#prefab-texture-helper">PrefabTextureHelper</a></code></td>
 								<td data-label="Purpose">GPU-to-CPU readback, downscaling, PCB HSV accent recolouring, cover UV tiling, luminance, paint swatch index lookup, emission control, and PNG/JPEG/monochrome <code>Sprite</code> loading.</td>
 							</tr>
 							<tr>
+								<td data-label="Folder"><code>src/Materials/</code></td>
 								<td data-label="Class"><code><a href="./textures-thumbnails.html#swatch-palette-sampler">SwatchPaletteSampler</a></code></td>
 								<td data-label="Purpose">Samples and caches cells from Stationeers' 4&times;4 <code>ColorSwatch</code> palette textures.</td>
 							</tr>
 							<tr>
+								<td data-label="Folder"><code>src/Meshes/</code></td>
+								<td data-label="Class"><code><a href="./materials-assets.html#prefab-mesh-normal-repair">PrefabMeshNormalRepair</a></code></td>
+								<td data-label="Purpose">Repairs inverted or degenerate vertex normals on readable meshes; caches owned clones for disposal on <code>Reset()</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Folder"><code>src/Meshes/</code></td>
+								<td data-label="Class"><code><a href="./materials-assets.html#mesh-plane-splitter">MeshPlaneSplitter</a></code> &amp; <code><a href="./materials-assets.html#split-plane-mesh">SplitPlaneMesh</a></code></td>
+								<td data-label="Purpose">Clips selected submeshes across a target-space <code>Z = 0</code> plane into front and rear halves so each side can use independent materials.</td>
+							</tr>
+							<tr>
+								<td data-label="Folder"><code>src/Meshes/</code></td>
+								<td data-label="Class"><code><a href="./materials-assets.html#prefab-mesh-override-helper">PrefabMeshOverrideHelper</a></code></td>
+								<td data-label="Purpose">Swaps meshes on live <code>Thing</code> instances while syncing <code>ThingRenderer.SharedMesh</code>, and registers child renderers for spray-painting.</td>
+							</tr>
+							<tr>
+								<td data-label="Folder"><code>src/Thumbnails/</code></td>
 								<td data-label="Class"><code><a href="./textures-thumbnails.html#prefab-cache-cleanup">PrefabCacheCleanup</a></code></td>
 								<td data-label="Purpose">Destruction helpers for mod-owned <code>Texture2D</code> and <code>Sprite</code> caches.</td>
 							</tr>
 							<tr>
+								<td data-label="Folder"><code>src/Thumbnails/</code></td>
 								<td data-label="Class"><code><a href="./textures-thumbnails.html#prefab-thumbnail-renderer">PrefabThumbnailRenderer</a></code></td>
-								<td data-label="Purpose">Renders alpha-cropped 3D sprites on an isolated layer-30 camera with scene-light masking, fallback source support, and optional material overrides.</td>
+								<td data-label="Purpose">Renders alpha-cropped 3D sprites on an isolated layer-30 camera with scene-light masking, configurable key light intensity, fallback source support, and optional material overrides.</td>
 							</tr>
 						</tbody>
 					</table>
@@ -138,7 +212,9 @@
 				<p>
 					Clone <code>stationeers-prefabkit</code> beside your mod repository (e.g.
 					<code>../stationeers-prefabkit</code>) and import <code>StationeersPrefabKit.props</code> in
-					your <code>.csproj</code>:
+					your <code>.csproj</code>. The <code>.props</code> file compiles <code>src/**/*.cs</code> under
+					<code>LinkBase="StationeersPrefabKit"</code> and embeds <code>Assets/LogicChipParts.bin.gz</code>
+					for programmatic logic unit housings:
 				</p>
 <pre><code class="language-xml">&lt;PropertyGroup&gt;
 	&lt;StationeersPrefabKitDir Condition="'$(StationeersPrefabKitDir)' == ''"&gt;../stationeers-prefabkit&lt;/StationeersPrefabKitDir&gt;
@@ -155,10 +231,13 @@
 				<div class="callout callout-info">
 					<span class="callout-title">Publicised Assembly-CSharp required</span>
 					<p>
-						<code>PrefabRegistryHelper</code> accesses internal fields (<code>DynamicThing._originalPrefab</code>,
-						<code>InputPrefabs._transformLookup</code>, <code>ThingRenderer._vectorProperties</code>,
-						<code>ThingRenderer._floatProperties</code>). Publicise <code>Assembly-CSharp.dll</code> in your
-						mod project (e.g. via <code>Krafs.Publicizer</code>).
+						<code>PrefabRegistryHelper</code>, <code>PrefabMeshOverrideHelper</code>, and
+						<code>PrefabKitRetirer</code> access internal Stationeers fields
+						(<code>DynamicThing._originalPrefab</code>, <code>InputPrefabs._transformLookup</code>,
+						<code>ThingRenderer._vectorProperties</code>, <code>ThingRenderer._floatProperties</code>,
+						<code>Thing._customMaterials</code>, and <code>ElectronicReader._constructKitLookup</code>).
+						Publicise <code>Assembly-CSharp.dll</code> in your mod project (e.g. via
+						<code>Krafs.Publicizer</code>).
 					</p>
 				</div>
 			</section>
@@ -167,7 +246,10 @@
 				<h2 id="quick-start">Quick start</h2>
 				<p>
 					Clone a vanilla circuitboard, shift its PCB hue, render a 3D thumbnail, register localisation,
-					inject an Electronics Printer recipe, and reset on <code>Prefab.Clear</code>:
+					inject an Electronics Printer recipe, and reset on <code>Prefab.Clear</code>. For standalone
+					<code>CircuitboardGasDisplay</code> boards with a custom component, you can also use
+					<a href="./prefabs.html#circuitboard-prefab-registrar"><code>CircuitboardPrefabRegistrar&lt;TBoard&gt;</code></a>
+					to wrap these steps into a single registrar:
 				</p>
 <pre><code class="language-csharp">using Assets.Scripts.Objects;
 using Assets.Scripts.Objects.Electrical;
@@ -220,17 +302,19 @@ public static class MyCircuitboardBootstrap {
 						<code>ModLifecycle.OnClearPrefabs</code>) to dispose tracked assets across
 						<code>PrefabThumbnailRenderer</code>, <code>PrefabTextureHelper</code>,
 						<code>SwatchPaletteSampler</code>, <code>PrefabMaterialHelper</code>,
-						<code>PrefabClothingHelper</code>, <code>PrefabMeshNormalRepair</code>, and
-						<code>PrefabRegistryHelper</code>. On plugin shutdown, also call <code>Unload()</code> on
-						<code>EmbeddedAssetPack</code> instances, <code>Clear()</code> on
-						<code>MaterialVariantCache&lt;TKey&gt;</code> caches, and <code>Reset()</code> on
+						<code>PrefabClothingHelper</code>, <code>PrefabMeshNormalRepair</code>,
+						<code>MeshPlaneSplitter</code>, <code>LogicUnitPrefabBuilder</code>, detached blueprints in
+						<code>PrefabStructureHelper</code>, and <code>PrefabRegistryHelper</code>. On plugin shutdown,
+						also call <code>Unload()</code> on <code>EmbeddedAssetPack</code> instances, <code>Clear()</code>
+						on <code>MaterialVariantCache&lt;TKey&gt;</code> caches, <code>Shutdown()</code> on
+						<code>StandaloneCircuitboardHelper</code> (if used), and <code>Reset()</code> on
 						<code>PrefabLocalization</code> and <code>PrefabStationpedia</code>.
 					</p>
 				</div>
 
 				<ul>
-					<li><code>PrefabRegistryHelper.IsHeadless</code> returns <code>GameManager.IsBatchMode || Application.isBatchMode</code>. Visual helpers (<code>PrefabThumbnailRenderer</code>, <code>PrefabMaterialHelper</code>, <code>PrefabSurfaceHelper</code>, <code>MaterialVariantCache&lt;TKey&gt;</code>, <code>PrefabClothingHelper</code>, <code>PrefabMeshNormalRepair</code>, <code>PrefabTextureHelper</code>, <code>SwatchPaletteSampler</code>, <code>PrefabStationpedia</code>, <code>EmbeddedAssetPack</code>, <code>PrefabRegistryHelper.SyncInputPrefabsThumbnail</code>) short-circuit on dedicated servers; prefab registration, kit retirement, and recipe injection still run so client and server hashes and recipes match.</li>
-					<li><code>PrefabCloneHelper.Reset()</code> destroys assets tracked by <code>ApplyPcbAccentRecolour</code>, <code>PrefabClothingHelper</code>, <code>PrefabMeshNormalRepair</code>, <code>PrefabMaterialHelper</code> (<code>trackForReset: true</code>), and <code>PrefabThumbnailRenderer</code> (<code>trackForReset: true</code>, including <code>AssignRenderedThumbnail</code> and <code>CloneAndRegister</code>). Caller-owned textures and sprites from <code>CopyToReadable</code>, <code>BlitToReadable</code>, <code>ResizeIfLarger</code>, <code>RemapPixels</code>, <code>RemapColorBand</code>, <code>LoadPngSprite</code>, <code>LoadMonochromeIconSprite</code>, and <code>LoadPngSpriteFromFile</code> must be destroyed by the caller (e.g. via <code>PrefabCacheCleanup.DestroyAndClear</code>).</li>
+					<li><code>PrefabRegistryHelper.IsHeadless</code> returns <code>GameManager.IsBatchMode || Application.isBatchMode</code>. Visual helpers (<code>PrefabThumbnailRenderer</code>, <code>PrefabMaterialHelper</code>, <code>PrefabSurfaceHelper</code>, <code>MaterialVariantCache&lt;TKey&gt;</code>, <code>MaterialTintHelper</code>, <code>PrefabSwatchHelper.ApplySingleMeshWithSwatch</code>, <code>PrefabClothingHelper</code> visual steps, <code>PrefabMeshNormalRepair</code>, <code>MeshPlaneSplitter</code>, <code>PrefabMeshOverrideHelper</code>, <code>PrefabTextureHelper</code>, <code>SwatchPaletteSampler</code>, <code>PrefabStationpedia</code>, <code>EmbeddedAssetPack</code>, <code>PrefabRegistryHelper.SyncInputPrefabsThumbnail</code>, and <code>PrefabRegistryHelper.ReplaceBlueprintMesh</code>) short-circuit on dedicated servers; prefab registration, slot/door interactables (via <code>PrefabSlotHelper.AddHeadlessDoorOpenInteractable</code>), kit retirement, localisation, trader registration, and recipe injection still run so client and server hashes, interactables, and recipes match.</li>
+					<li><code>PrefabCloneHelper.Reset()</code> destroys assets tracked by <code>ApplyPcbAccentRecolour</code>, <code>PrefabClothingHelper</code>, <code>PrefabMeshNormalRepair</code>, <code>MeshPlaneSplitter</code>, <code>LogicUnitPrefabBuilder</code>, <code>PrefabMaterialHelper</code> (cached dark glass material and <code>InstantiateBundleModel</code> with <code>trackForReset: true</code>), and <code>PrefabThumbnailRenderer</code> (<code>trackForReset: true</code>, including <code>AssignRenderedThumbnail</code> and <code>CloneAndRegister</code>). Caller-owned assets from <code>CopyToReadable</code>, <code>BlitToReadable</code>, <code>ResizeIfLarger</code>, <code>RemapPixels</code>, <code>RemapColorBand</code>, <code>CreateMatteMaterial</code>, <code>CreateGlossyMaterial</code>, <code>CreateEmissiveMaterial</code>, <code>CreateCutoutDecalMaterial</code>, <code>CreateSurfaceMaterial</code>, <code>ApplyWorldAlignedUvs</code>, <code>LoadPngSprite</code>, <code>LoadMonochromeIconSprite</code>, and <code>LoadPngSpriteFromFile</code> must be destroyed by the caller (e.g. via <code>PrefabCacheCleanup.DestroyAndClear</code>).</li>
 					<li>Stationeers spells the fabricator refresh method <code>GenerateRecipieList()</code>. Passing <code>refreshList: true</code> to <code>PrefabRecipeHelper.TryInjectRecipe</code> or <code>PrefabKitRetirer.StripRecipeFromComparable</code> calls it after a change.</li>
 					<li>After replacing meshes on a cloned prefab, call <code>PrefabRegistryHelper.RebuildThingRenderers(thing, renderers)</code> or <code>PrefabRegistryHelper.EnsureRendererPropertyDictionaries(thing)</code> so shader property updates do not hit null <code>_vectorProperties</code> or <code>_floatProperties</code> dictionaries.</li>
 				</ul>

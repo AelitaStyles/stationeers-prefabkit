@@ -33,17 +33,17 @@ internal static class DdsTextureLoader {
 			throw new FormatException("DDS data is empty.");
 		}
 
-		byte[] bytes = BinaryAssetUtils.IsGzip(rawBytes) ? BinaryAssetUtils.Gunzip(rawBytes) : rawBytes;
+		byte[] bytes = BinaryAssetHelper.IsGzip(rawBytes) ? BinaryAssetHelper.Gunzip(rawBytes) : rawBytes;
 		ValidateHeader(bytes);
 
-		int height = (int)BinaryAssetUtils.ReadUInt32(bytes, 12);
-		int width = (int)BinaryAssetUtils.ReadUInt32(bytes, 16);
+		int height = (int)BinaryAssetHelper.ReadUInt32(bytes, 12);
+		int width = (int)BinaryAssetHelper.ReadUInt32(bytes, 16);
 		if (width <= 0 || height <= 0) {
 			throw new FormatException($"Invalid DDS dimensions {width}x{height}.");
 		}
 
-		int mipCount = Math.Max(1, (int)BinaryAssetUtils.ReadUInt32(bytes, 28));
-		ResolveFourCc(BinaryAssetUtils.ReadUInt32(bytes, 84), out TextureFormat format, out int blockBytes);
+		int mipCount = Math.Max(1, (int)BinaryAssetHelper.ReadUInt32(bytes, 28));
+		ResolveFourCc(BinaryAssetHelper.ReadUInt32(bytes, 84), out TextureFormat format, out int blockBytes);
 
 		int payloadSize = ResolvePayloadSize(width, height, blockBytes, bytes.Length - HeaderSize, ref mipCount);
 		byte[] payload = new byte[payloadSize];
@@ -63,12 +63,12 @@ internal static class DdsTextureLoader {
 			throw new FormatException($"DDS data is too short ({bytes.Length} bytes).");
 		}
 
-		uint magic = BinaryAssetUtils.ReadUInt32(bytes, 0);
+		uint magic = BinaryAssetHelper.ReadUInt32(bytes, 0);
 		if (magic != DdsMagic) {
 			throw new FormatException($"Invalid DDS magic 0x{magic:X8}.");
 		}
 
-		uint dwSize = BinaryAssetUtils.ReadUInt32(bytes, 4);
+		uint dwSize = BinaryAssetHelper.ReadUInt32(bytes, 4);
 		if (dwSize != 124) {
 			throw new FormatException($"Unexpected DDS header size {dwSize} (expected 124).");
 		}
@@ -109,20 +109,48 @@ internal static class DdsTextureLoader {
 
 	/// <summary>
 	/// Decodes a <c>.dds</c> or <c>.dds.gz</c> buffer into a GPU-compressed <see cref="Texture2D"/>.
+	/// Set <paramref name="linear"/> to <c>true</c> for normal maps and other non-colour data textures.
 	/// </summary>
-	public static Texture2D LoadTexture(byte[] rawBytes, string name = null) {
+	public static Texture2D LoadTexture(byte[] rawBytes, string name = null, bool linear = false) {
 		if (PrefabRegistryHelper.IsHeadless) {
 			return null;
 		}
 
 		DdsTextureData dds = Parse(rawBytes);
-		bool hasMipChain = dds.MipMapCount > 1;
-		Texture2D tex = new(dds.Width, dds.Height, dds.Format, hasMipChain) {
-			name = string.IsNullOrEmpty(name) ? "EmbeddedDdsTexture" : name
+		int fullMipCount = ComputeFullMipCount(dds.Width, dds.Height);
+		bool hasMipChain = dds.MipMapCount > 1 && dds.MipMapCount >= fullMipCount;
+		byte[] uploadBytes = hasMipChain || dds.MipMapCount == 1
+			? dds.Payload
+			: ExtractBaseLevelPayload(dds);
+		Texture2D tex = new(dds.Width, dds.Height, dds.Format, hasMipChain, linear) {
+			name = string.IsNullOrEmpty(name) ? "EmbeddedDdsTexture" : name,
+			filterMode = hasMipChain ? FilterMode.Trilinear : FilterMode.Bilinear,
+			anisoLevel = hasMipChain ? 8 : 1
 		};
-		tex.LoadRawTextureData(dds.Payload);
+		tex.LoadRawTextureData(uploadBytes);
 		tex.Apply(updateMipmaps: false, makeNoLongerReadable: true);
 		return tex;
+	}
+
+	private static byte[] ExtractBaseLevelPayload(DdsTextureData dds) {
+		int blockBytes = dds.Format == TextureFormat.DXT1 ? 8 : 16;
+		int baseBytes = (int)ComputeMipChainBytes(dds.Width, dds.Height, 1, blockBytes);
+		if (baseBytes >= dds.Payload.Length) {
+			return dds.Payload;
+		}
+		byte[] trimmed = new byte[baseBytes];
+		Buffer.BlockCopy(dds.Payload, 0, trimmed, 0, baseBytes);
+		return trimmed;
+	}
+
+	private static int ComputeFullMipCount(int width, int height) {
+		int count = 1;
+		int maxDim = Math.Max(width, height);
+		while (maxDim > 1) {
+			maxDim >>= 1;
+			count++;
+		}
+		return count;
 	}
 
 	/// <summary>Computes the total byte size of a DXT mipmap chain using 64-bit arithmetic to avoid overflow.</summary>

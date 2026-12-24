@@ -1,10 +1,10 @@
 /* Auto-generated static search index for local file:// and GitHub Pages docs. */
 window.DOCS_INDEX = [
 	{
-		"title": "Classes",
+		"title": "Classes & domain folders",
 		"page": "Overview",
 		"href": "./index.html#classes",
-		"summary": ""
+		"summary": "All public types live in namespace Stationeers.PrefabKit and are organised under eight domain folders: src/Cloning/…"
 	},
 	{
 		"title": "Installation",
@@ -28,7 +28,7 @@ window.DOCS_INDEX = [
 		"title": "PrefabCloneHelper",
 		"page": "Prefabs",
 		"href": "./prefabs.html#prefab-clone-helper",
-		"summary": "Clones a vanilla DynamicThing under Prefab.PrefabsGameObject, applies optional PCB HSV accent recolouring and a 3D thumbnail on…"
+		"summary": "Clones vanilla Thing and DynamicThing prefabs under an inactive temporary root so Awake() stays dormant during configuration…"
 	},
 	{
 		"title": "CloneDormant<T>(T source, string prefabName, Action<T> configure = null) where T : Thing",
@@ -47,6 +47,12 @@ window.DOCS_INDEX = [
 		"page": "Prefabs · PrefabCloneHelper",
 		"href": "./prefabs.html#prefab-clone-helper",
 		"summary": "Finds sourceName via Prefab.Find<T>, dormant-clones under Prefab.PrefabsGameObject, sets PrefabHash and CustomName, and runs…"
+	},
+	{
+		"title": "CloneAndRegisterWithSwap<TSource, TTarget>(string sourceName, string prefabName, int prefabHash, string displayName, float? targetAccentHue, string thumbnailName, out Sprite generatedThumbnail, Action<TTarget> configure = null, MachineTier tier = MachineTier.TierOne, Vector3? thumbnailViewDir = null, float thumbnailRollDeg = 0f, int thumbnailSize = 256) where TSource : DynamicThing where TTarget : DynamicThing",
+		"page": "Prefabs · PrefabCloneHelper",
+		"href": "./prefabs.html#prefab-clone-helper",
+		"summary": "Component-swapping equivalent of CloneAndRegister: finds sourceName as TSource, runs CloneDormantWithSwap<TSource, TTarget>, sets…"
 	},
 	{
 		"title": "EnsureInputPrefabsEntry(DynamicThing prefab, Sprite thumbnail)",
@@ -70,7 +76,7 @@ window.DOCS_INDEX = [
 		"title": "PrefabRegistryHelper",
 		"page": "Prefabs",
 		"href": "./prefabs.html#prefab-registry-helper",
-		"summary": "Registration and geometry helpers for items, kits, and structures: headless detection, WorldManager.SourcePrefabs…"
+		"summary": "Registration, structure setup, and geometry facade (backed by internal PrefabRegistrationCore, PrefabStructureHelper, and…"
 	},
 	{
 		"title": "bool IsHeadless { get; }",
@@ -124,7 +130,13 @@ window.DOCS_INDEX = [
 		"title": "StripMeshComponents(GameObject root, Func<Transform, bool> exclude = null, bool stripLodGroups = false)",
 		"page": "Prefabs · PrefabRegistryHelper",
 		"href": "./prefabs.html#prefab-registry-helper",
-		"summary": "Destroys (DestroyImmediate) MeshRenderer, paired MeshFilter, and optionally LODGroup components beneath root (including inactive…"
+		"summary": "Destroys (DestroyImmediate) MeshRenderer, paired MeshFilter, paired TextMesh, and optionally LODGroup components beneath root…"
+	},
+	{
+		"title": "StripVanillaVisualsAndTriggers(Thing prefab)",
+		"page": "Prefabs · PrefabRegistryHelper",
+		"href": "./prefabs.html#prefab-registry-helper",
+		"summary": "Strips all vanilla TMP_Text, Canvas, SpriteRenderer, meshes, LODGroups, and Colliders under prefab, clears prefab.Interactables…"
 	},
 	{
 		"title": "ClearVanillaBuildStateVisuals(Structure structure, MeshRenderer primaryVisualizer, bool preserveLinkedObjects = false, bool visualizerOnAllStates = false, bool clearBlueprint = false)",
@@ -143,6 +155,12 @@ window.DOCS_INDEX = [
 		"page": "Prefabs · PrefabRegistryHelper",
 		"href": "./prefabs.html#prefab-registry-helper",
 		"summary": "Replaces target.OpenEnds with a fresh Connection bound to the named trigger child under target (activating it and binding its…"
+	},
+	{
+		"title": "AddOpenEnd(SmallGrid target, string triggerChildName, NetworkType connectionType, ConnectionRole role = ConnectionRole.None, float fallbackTriggerRadius = 0.15f)",
+		"page": "Prefabs · PrefabRegistryHelper",
+		"href": "./prefabs.html#prefab-registry-helper",
+		"summary": "Appends a Connection to target.OpenEnds bound to a descendant matching triggerChildName (case-insensitively), activating it and…"
 	},
 	{
 		"title": "RebuildThingRenderers(Thing thing, params MeshRenderer[] renderers)",
@@ -190,19 +208,25 @@ window.DOCS_INDEX = [
 		"title": "FitBoundsToModel(Thing target, GameObject modelRoot, bool stripMeshColliders = false, bool addBoxColliderIfMissing = false)",
 		"page": "Prefabs · PrefabRegistryHelper",
 		"href": "./prefabs.html#prefab-registry-helper",
-		"summary": "Computes combined local bounds of all MeshFilters under modelRoot relative to target.transform, optionally strips non-trigger…"
+		"summary": "Computes combined local bounds of all MeshFilters under modelRoot relative to target.transform, optionally strips extra…"
+	},
+	{
+		"title": "RefreshInteractableBounds(Thing target)",
+		"page": "Prefabs · PrefabRegistryHelper",
+		"href": "./prefabs.html#prefab-registry-helper",
+		"summary": "Calls CacheBounds() on every entry in target.Interactables. Use after resizing or repositioning interactable colliders."
 	},
 	{
 		"title": "ReplaceBlueprintMesh(Thing target, Thing source, GameObject modelRoot = null)",
 		"page": "Prefabs · PrefabRegistryHelper",
 		"href": "./prefabs.html#prefab-registry-helper",
-		"summary": "Clones source.Blueprint, keeps it inactive under Prefab.PrefabsGameObject, and swaps its mesh to the first MeshFilter under…"
+		"summary": "Clones source.Blueprint under an inactive temp root, keeps it parented under Prefab.PrefabsGameObject (or tracked for disposal on…"
 	},
 	{
 		"title": "AttachConstructable(MultiConstructor targetKit, Structure variant)",
 		"page": "Prefabs · PrefabRegistryHelper",
 		"href": "./prefabs.html#prefab-registry-helper",
-		"summary": "Updates variant's BuildState 0 ToolEntry to targetKit and adds variant to targetKit.Constructables if not already present.…"
+		"summary": "Updates variant's BuildState 0 ToolEntry to targetKit and adds variant to targetKit.Constructables if not already present…"
 	},
 	{
 		"title": "DetachConstructable(MultiConstructor sourceKit, Structure variant)",
@@ -241,58 +265,394 @@ window.DOCS_INDEX = [
 		"summary": "Clears static mesh inspection caches (called by PrefabCloneHelper.Reset())."
 	},
 	{
-		"title": "PrefabKitRetirer",
+		"title": "CircuitboardPrefabRegistrar<TBoard>",
 		"page": "Prefabs",
-		"href": "./prefabs.html#prefab-kit-retirer",
-		"summary": "Hides superseded kits and prefabs from the Creative Spawn Menu, fabricators, and Stationpedia while keeping them registered so…"
+		"href": "./prefabs.html#circuitboard-prefab-registrar",
+		"summary": "Turnkey lifecycle registrar that clones vanilla CircuitboardGasDisplay into a custom standalone circuitboard prefab, shifts its…"
 	},
 	{
-		"title": "const string NotSpawnableTag",
-		"page": "Prefabs · PrefabKitRetirer",
-		"href": "./prefabs.html#prefab-kit-retirer",
-		"summary": "Unity tag value \"NotSpawnable\" used by Stationeers to exclude prefabs from spawn and inventory lists."
+		"title": "string PrefabName { get; }",
+		"page": "Prefabs · CircuitboardPrefabRegistrar<TBoard>",
+		"href": "./prefabs.html#circuitboard-prefab-registrar",
+		"summary": "Prefab identifier registered in Stationeers' prefab table."
 	},
 	{
-		"title": "RetireKit(MultiConstructor retiredKit, MultiConstructor replacementKit = null, params DynamicThingRecipeComparable[] fabricators)",
-		"page": "Prefabs · PrefabKitRetirer",
-		"href": "./prefabs.html#prefab-kit-retirer",
-		"summary": "Tags retiredKit as NotSpawnable, hides it in Stationpedia, removes it from spawn and fabricator menus, strips its recipe from any…"
+		"title": "CircuitboardPrefabRegistrar(string prefabName, string displayName, string description, float? pcbAccentHue = null, string thumbnailName = null, MachineTier tier = MachineTier.TierOne, Func<Recipe> recipeFactory = null, bool blockConfigMode = false, Action<string> logInfo = null, Action<string> logError = null)",
+		"page": "Prefabs · CircuitboardPrefabRegistrar<TBoard>",
+		"href": "./prefabs.html#circuitboard-prefab-registrar",
+		"summary": "Configures a registrar for prefabName. When recipeFactory is null, uses a default Electronics Printer recipe (5 s, 500 J energy…"
 	},
 	{
-		"title": "TagAsNotSpawnable(Thing prefab)",
-		"page": "Prefabs · PrefabKitRetirer",
-		"href": "./prefabs.html#prefab-kit-retirer",
-		"summary": "Sets tag = NotSpawnableTag and HideInStationpedia = true on prefab and any matching entries in…"
+		"title": "Register()",
+		"page": "Prefabs · CircuitboardPrefabRegistrar<TBoard>",
+		"href": "./prefabs.html#circuitboard-prefab-registrar",
+		"summary": "Registers standalone suppression via StandaloneCircuitboardHelper.Register, registers localisation, clones CircuitboardGasDisplay…"
 	},
 	{
-		"title": "RemoveFromSpawnMenus(Thing prefab)",
-		"page": "Prefabs · PrefabKitRetirer",
-		"href": "./prefabs.html#prefab-kit-retirer",
-		"summary": "Removes prefab from ImguiCreativeSpawnMenu.Spawnable, ImguiCreativeSpawnMenu.Focused, and InventoryManager.DynamicThingPrefabs."
+		"title": "EnsureRecipesRegistered()",
+		"page": "Prefabs · CircuitboardPrefabRegistrar<TBoard>",
+		"href": "./prefabs.html#circuitboard-prefab-registrar",
+		"summary": "Reapplies localisation, ensures the Electronics Printer recipe is present after XML data reloads, and resyncs the rendered…"
 	},
 	{
-		"title": "RemoveFromFabricatorPrefabs(int prefabHash)",
-		"page": "Prefabs · PrefabKitRetirer",
-		"href": "./prefabs.html#prefab-kit-retirer",
-		"summary": "Removes prefabHash from DynamicThing.DynamicThingPrefabs and InputPrefabs UI reference dictionaries, destroying the associated…"
+		"title": "ResetPrefabs()",
+		"page": "Prefabs · CircuitboardPrefabRegistrar<TBoard>",
+		"href": "./prefabs.html#circuitboard-prefab-registrar",
+		"summary": "Clears cached registration state and thumbnail reference on Prefab.Clear."
 	},
 	{
-		"title": "StripRecipeFromComparable(DynamicThingRecipeComparable comparable, string prefabName, bool refreshList = false)",
-		"page": "Prefabs · PrefabKitRetirer",
-		"href": "./prefabs.html#prefab-kit-retirer",
-		"summary": "Strips recipes matching prefabName from comparable.AllRecipes and comparable._initialAllRecipes, calling GenerateRecipieList()…"
+		"title": "StandaloneCircuitboardHelper",
+		"page": "Prefabs",
+		"href": "./prefabs.html#standalone-circuitboard-helper",
+		"summary": "Thread-safe registry and lazily installed Harmony patches for standalone console circuitboards cloned from vanilla…"
 	},
 	{
-		"title": "StripRecipeFromComparable(DynamicThingRecipeComparable comparable, int prefabHash, bool refreshList = false)",
-		"page": "Prefabs · PrefabKitRetirer",
-		"href": "./prefabs.html#prefab-kit-retirer",
-		"summary": "Hash-based overload of StripRecipeFromComparable removing recipes matching prefabHash from AllRecipes and _initialAllRecipes."
+		"title": "Register(string prefabName, bool blockConfigMode = false)",
+		"page": "Prefabs · StandaloneCircuitboardHelper",
+		"href": "./prefabs.html#standalone-circuitboard-helper",
+		"summary": "Registers prefabName as a standalone circuitboard and lazily installs the suppression Harmony patches on first call. Set…"
 	},
 	{
-		"title": "RebindConstructorLookup(Structure variant, MultiConstructor addKit, MultiConstructor removeKit = null)",
-		"page": "Prefabs · PrefabKitRetirer",
-		"href": "./prefabs.html#prefab-kit-retirer",
-		"summary": "Updates ElectronicReader._constructKitLookup so Stationpedia's \"Constructed By\" list for variant removes removeKit and includes…"
+		"title": "IsRegistered(Motherboard board)",
+		"page": "Prefabs · StandaloneCircuitboardHelper",
+		"href": "./prefabs.html#standalone-circuitboard-helper",
+		"summary": "Thread-safe check returning true if board matches a registered standalone circuitboard prefab name."
+	},
+	{
+		"title": "Shutdown()",
+		"page": "Prefabs · StandaloneCircuitboardHelper",
+		"href": "./prefabs.html#standalone-circuitboard-helper",
+		"summary": "Unpatches the lazily installed Harmony hooks (UnpatchSelf()) and clears the registry. Call on plugin unload."
+	},
+	{
+		"title": "FirmwareDiskPrefabHelper",
+		"page": "Prefabs",
+		"href": "./prefabs.html#firmware-disk-prefab-helper",
+		"summary": "Clones vanilla ItemDataDisk into colour-tinted, non-craftable firmware floppy prefabs suitable for trader catalogues, loot…"
+	},
+	{
+		"title": "RegisterDisk(DataDisk source, string prefabName, string displayName, string description, ColorType swatch)",
+		"page": "Prefabs · FirmwareDiskPrefabHelper",
+		"href": "./prefabs.html#firmware-disk-prefab-helper",
+		"summary": "Dormant-clones source if prefabName is not already registered, registers localisation, applies swatch via…"
+	},
+	{
+		"title": "PrefabSlotHelper",
+		"page": "Prefabs",
+		"href": "./prefabs.html#prefab-slot-helper",
+		"summary": "Adds trigger-backed storage Slots and outer-edge hinged door pivots with InteractableType.Open interactables onto custom Thing…"
+	},
+	{
+		"title": "AddStorageSlot(Thing target, string slotName, InteractableType action, Vector3 localPosition, Vector3 colliderSize, Slot.Class slotClass = Slot.Class.None, bool startInteractable = true)",
+		"page": "Prefabs · PrefabSlotHelper",
+		"href": "./prefabs.html#prefab-slot-helper",
+		"summary": "Creates a child GameObject at localPosition with a trigger BoxCollider of colliderSize, appends a swappable Slot and paired…"
+	},
+	{
+		"title": "WrapHingedDoor(Thing target, Transform modelRoot, string doorName, string pivotName)",
+		"page": "Prefabs · PrefabSlotHelper",
+		"href": "./prefabs.html#prefab-slot-helper",
+		"summary": "Finds child doorName under modelRoot, wraps it in a new pivot placed at its outer X / front Z edge under target, adds a trigger…"
+	},
+	{
+		"title": "AddHeadlessDoorOpenInteractable(Thing target)",
+		"page": "Prefabs · PrefabSlotHelper",
+		"href": "./prefabs.html#prefab-slot-helper",
+		"summary": "Registers a colliderless InteractableType.Open interactable on headless servers so target.Interactables stays indexed identically…"
+	},
+	{
+		"title": "AddDoorOpenInteractable(Thing target, BoxCollider doorCollider)",
+		"page": "Prefabs · PrefabSlotHelper",
+		"href": "./prefabs.html#prefab-slot-helper",
+		"summary": "Appends a join-in-progress synced InteractableType.Open interactable backed by doorCollider (may be null on headless servers) and…"
+	},
+	{
+		"title": "PrefabClothingHelper",
+		"page": "Prefabs",
+		"href": "./prefabs.html#prefab-clothing-helper",
+		"summary": "Re-textures cloned equipment hierarchies and clones worn ClothingItem meshes under a dormant root without mutating vanilla…"
+	},
+	{
+		"title": "TrackAsset(Object asset)",
+		"page": "Prefabs · PrefabClothingHelper",
+		"href": "./prefabs.html#prefab-clothing-helper",
+		"summary": "Tracks a runtime Unity Object for disposal on Reset()."
+	},
+	{
+		"title": "ApplyTextureToHierarchy(GameObject root, Texture2D texture, string materialHint, bool fallbackIndexZero = false)",
+		"page": "Prefabs · PrefabClothingHelper",
+		"href": "./prefabs.html#prefab-clothing-helper",
+		"summary": "Clones materials matching materialHint (against material or main texture name) on all Renderers under root, assigns texture to…"
+	},
+	{
+		"title": "ReplaceClothingItemTextureInPlace(ClothingItem item, Texture2D texture)",
+		"page": "Prefabs · PrefabClothingHelper",
+		"href": "./prefabs.html#prefab-clothing-helper",
+		"summary": "Clones and re-textures non-skin materials on item.SkinnedMeshRenderer in place, skipping item.SkinMaterialIndex. No-op on…"
+	},
+	{
+		"title": "CloneClothingItemWithTexture(ClothingItem sourceItem, string cloneName, Texture2D texture, params string[] materialHints)",
+		"page": "Prefabs · PrefabClothingHelper",
+		"href": "./prefabs.html#prefab-clothing-helper",
+		"summary": "Clones sourceItem and its worn SkinnedMeshRenderer under a hidden dormant holder, applying texture to matching non-skin materials…"
+	},
+	{
+		"title": "Reset()",
+		"page": "Prefabs · PrefabClothingHelper",
+		"href": "./prefabs.html#prefab-clothing-helper",
+		"summary": "Destroys tracked materials, cloned clothing items, and the hidden worn-mesh holder (called by PrefabCloneHelper.Reset())."
+	},
+	{
+		"title": "LogicUnitPrefabBuilder",
+		"page": "Prefabs",
+		"href": "./prefabs.html#logic-unit-prefab-builder",
+		"summary": "Programmatically builds custom LogicUnitBase prefabs from a declarative LogicUnitSpec. Clones a vanilla logic unit housing, swaps…"
+	},
+	{
+		"title": "LogicConnectionMode",
+		"page": "Prefabs · LogicUnitPrefabBuilder",
+		"href": "./prefabs.html#logic-connection-mode",
+		"summary": "Members and values for LogicConnectionMode."
+	},
+	{
+		"title": "SplitPowerAndData",
+		"page": "Prefabs · LogicConnectionMode",
+		"href": "./prefabs.html#logic-connection-mode",
+		"summary": "Separate Power input (top) and Data input (bottom), matching vanilla StructureCircuitHousing."
+	},
+	{
+		"title": "JoinedPowerAndData",
+		"page": "Prefabs · LogicConnectionMode",
+		"href": "./prefabs.html#logic-connection-mode",
+		"summary": "Single joined Power and Data port (top), matching vanilla StructureCircuitHousingCompact."
+	},
+	{
+		"title": "DirectionalData",
+		"page": "Prefabs · LogicConnectionMode",
+		"href": "./prefabs.html#logic-connection-mode",
+		"summary": "Directional Data Input (left), Data Output (right), and Power input (top), matching vanilla StructureLogicReader."
+	},
+	{
+		"title": "PreserveSource",
+		"page": "Prefabs · LogicConnectionMode",
+		"href": "./prefabs.html#logic-connection-mode",
+		"summary": "Preserves the cloned source prefab's original cable ports unchanged."
+	},
+	{
+		"title": "LogicScrewSpec",
+		"page": "Prefabs · LogicUnitPrefabBuilder",
+		"href": "./prefabs.html#logic-screw-spec",
+		"summary": "Members and values for LogicScrewSpec."
+	},
+	{
+		"title": "Action",
+		"page": "Prefabs · LogicScrewSpec",
+		"href": "./prefabs.html#logic-screw-spec",
+		"summary": "Interactable action slot (e.g. InteractableType.Button1 through Button17)."
+	},
+	{
+		"title": "Name",
+		"page": "Prefabs · LogicScrewSpec",
+		"href": "./prefabs.html#logic-screw-spec",
+		"summary": "Child GameObject suffix and fallback contextual tooltip key."
+	},
+	{
+		"title": "Label",
+		"page": "Prefabs · LogicScrewSpec",
+		"href": "./prefabs.html#logic-screw-spec",
+		"summary": "Short 3D silkscreen legend rendered beside the screw terminal."
+	},
+	{
+		"title": "FacePosition",
+		"page": "Prefabs · LogicScrewSpec",
+		"href": "./prefabs.html#logic-screw-spec",
+		"summary": "Optional explicit (x, y) faceplate position; when null, computed automatically via LogicUnitFaceLayout."
+	},
+	{
+		"title": "ScrewScale",
+		"page": "Prefabs · LogicScrewSpec",
+		"href": "./prefabs.html#logic-screw-spec",
+		"summary": "Optional uniform screw mesh/collider scale; when <= 0, uses LogicUnitFaceLayout.RecommendedScrewScale."
+	},
+	{
+		"title": "LogicScrewSpec(InteractableType action, string name, string label, Vector2? facePosition = null, float screwScale = 0f)",
+		"page": "Prefabs · LogicScrewSpec",
+		"href": "./prefabs.html#logic-screw-spec",
+		"summary": "Initialises a screw terminal specification (coalescing null strings to empty)."
+	},
+	{
+		"title": "LogicUnitSpec",
+		"page": "Prefabs · LogicUnitPrefabBuilder",
+		"href": "./prefabs.html#logic-unit-spec",
+		"summary": "Members and values for LogicUnitSpec."
+	},
+	{
+		"title": "PrefabName",
+		"page": "Prefabs · LogicUnitSpec",
+		"href": "./prefabs.html#logic-unit-spec",
+		"summary": "Unique Stationeers prefab name (e.g. StructureLogicAirlockController)."
+	},
+	{
+		"title": "DisplayName",
+		"page": "Prefabs · LogicUnitSpec",
+		"href": "./prefabs.html#logic-unit-spec",
+		"summary": "Localised display name shown in build menus, tooltips, and Stationpedia."
+	},
+	{
+		"title": "Description",
+		"page": "Prefabs · LogicUnitSpec",
+		"href": "./prefabs.html#logic-unit-spec",
+		"summary": "Optional Stationpedia and tooltip description."
+	},
+	{
+		"title": "FaceplateTitle",
+		"page": "Prefabs · LogicUnitSpec",
+		"href": "./prefabs.html#logic-unit-spec",
+		"summary": "Short header text rendered as 3D vector silkscreen on the front faceplate."
+	},
+	{
+		"title": "SourcePrefabName",
+		"page": "Prefabs · LogicUnitSpec",
+		"href": "./prefabs.html#logic-unit-spec",
+		"summary": "Vanilla logic unit prefab cloned as the physical housing template."
+	},
+	{
+		"title": "ConnectionMode",
+		"page": "Prefabs · LogicUnitSpec",
+		"href": "./prefabs.html#logic-unit-spec",
+		"summary": "Cable port topology and matching IC housing mesh variant."
+	},
+	{
+		"title": "MaxColumns",
+		"page": "Prefabs · LogicUnitSpec",
+		"href": "./prefabs.html#logic-unit-spec",
+		"summary": "Maximum screw columns when auto-laying out terminals without explicit positions."
+	},
+	{
+		"title": "TitlePosition",
+		"page": "Prefabs · LogicUnitSpec",
+		"href": "./prefabs.html#logic-unit-spec",
+		"summary": "Optional explicit (x, y) faceplate anchor for the title (defaults to centre of the chip)."
+	},
+	{
+		"title": "Screws",
+		"page": "Prefabs · LogicUnitSpec",
+		"href": "./prefabs.html#logic-unit-spec",
+		"summary": "Screw terminals mounted on the front faceplate."
+	},
+	{
+		"title": "Build<TTarget>(LogicUnitSpec spec, Action<TTarget> configure = null) where TTarget : LogicUnitBase",
+		"page": "Prefabs · LogicUnitPrefabBuilder",
+		"href": "./prefabs.html#logic-unit-prefab-builder",
+		"summary": "Returns an existing prefab if spec.PrefabName is already registered; otherwise clones spec.SourcePrefabName with component swap…"
+	},
+	{
+		"title": "Reset()",
+		"page": "Prefabs · LogicUnitPrefabBuilder",
+		"href": "./prefabs.html#logic-unit-prefab-builder",
+		"summary": "Disposes generated housing meshes and cloned blueprint prefabs (called by PrefabCloneHelper.Reset())."
+	},
+	{
+		"title": "LogicUnitFaceLayout",
+		"page": "Prefabs",
+		"href": "./prefabs.html#logic-unit-face-layout",
+		"summary": "Pure-math faceplate layout helpers for spacing and scaling screwdriver terminals on vanilla logic unit housings."
+	},
+	{
+		"title": "const float DefaultMinX",
+		"page": "Prefabs · LogicUnitFaceLayout",
+		"href": "./prefabs.html#logic-unit-face-layout",
+		"summary": "Default horizontal lower bound (metres) for screw terminals on a vanilla logic housing."
+	},
+	{
+		"title": "const float DefaultMaxX",
+		"page": "Prefabs · LogicUnitFaceLayout",
+		"href": "./prefabs.html#logic-unit-face-layout",
+		"summary": "Default horizontal upper bound (metres) for screw terminals on a vanilla logic housing."
+	},
+	{
+		"title": "const float DefaultTopY",
+		"page": "Prefabs · LogicUnitFaceLayout",
+		"href": "./prefabs.html#logic-unit-face-layout",
+		"summary": "Default top-row Y coordinate below the power switch and faceplate title."
+	},
+	{
+		"title": "const float DefaultBottomY",
+		"page": "Prefabs · LogicUnitFaceLayout",
+		"href": "./prefabs.html#logic-unit-face-layout",
+		"summary": "Default bottom-row Y coordinate on a vanilla logic housing."
+	},
+	{
+		"title": "ComputeScrewGrid(int count, float minX = DefaultMinX, float maxX = DefaultMaxX, float topY = DefaultTopY, float bottomY = DefaultBottomY, int maxColumns = 3)",
+		"page": "Prefabs · LogicUnitFaceLayout",
+		"href": "./prefabs.html#logic-unit-face-layout",
+		"summary": "Computes evenly spaced (x, y) positions for count screw terminals, ordered left-to-right, top-to-bottom, centring single-item…"
+	},
+	{
+		"title": "RecommendedScrewScale(int count)",
+		"page": "Prefabs · LogicUnitFaceLayout",
+		"href": "./prefabs.html#logic-unit-face-layout",
+		"summary": "Returns a uniform scale factor so terminals and labels fit without overlapping: 1.0f for 1 to 2 screws, 0.78f for 3 to 4, 0.68f…"
+	},
+	{
+		"title": "LogicUnitVectorFont",
+		"page": "Prefabs",
+		"href": "./prefabs.html#logic-unit-vector-font",
+		"summary": "Generates front-facing +Z 3D triangle geometry in Stationeers' native 5×5 geometric block typeface (A to Z, 0 to 9, and . - : /)…"
+	},
+	{
+		"title": "LogicUnitVectorFont.VerticalAlign",
+		"page": "Prefabs · LogicUnitVectorFont",
+		"href": "./prefabs.html#logic-vector-font-align",
+		"summary": "Members and values for LogicUnitVectorFont.VerticalAlign."
+	},
+	{
+		"title": "Middle",
+		"page": "Prefabs · LogicUnitVectorFont.VerticalAlign",
+		"href": "./prefabs.html#logic-vector-font-align",
+		"summary": "Text block is vertically centred on the anchor point."
+	},
+	{
+		"title": "Top",
+		"page": "Prefabs · LogicUnitVectorFont.VerticalAlign",
+		"href": "./prefabs.html#logic-vector-font-align",
+		"summary": "Top edge of the text block sits at the anchor point (grows downward)."
+	},
+	{
+		"title": "Bottom",
+		"page": "Prefabs · LogicUnitVectorFont.VerticalAlign",
+		"href": "./prefabs.html#logic-vector-font-align",
+		"summary": "Bottom edge of the text block sits at the anchor point (grows upward)."
+	},
+	{
+		"title": "const float GlyphHeightUnits",
+		"page": "Prefabs · LogicUnitVectorFont",
+		"href": "./prefabs.html#logic-unit-vector-font",
+		"summary": "Standard glyph height in grid units."
+	},
+	{
+		"title": "const float CharSpacingUnits",
+		"page": "Prefabs · LogicUnitVectorFont",
+		"href": "./prefabs.html#logic-unit-vector-font",
+		"summary": "Horizontal spacing between adjacent characters in grid units."
+	},
+	{
+		"title": "const float LineSpacingUnits",
+		"page": "Prefabs · LogicUnitVectorFont",
+		"href": "./prefabs.html#logic-unit-vector-font",
+		"summary": "Vertical spacing between lines in grid units."
+	},
+	{
+		"title": "MeasureMaxLineUnits(string text)",
+		"page": "Prefabs · LogicUnitVectorFont",
+		"href": "./prefabs.html#logic-unit-vector-font",
+		"summary": "Measures the widest line in text (split on '\\n') in grid units."
+	},
+	{
+		"title": "AppendText(List<Vector3> positions, string text, Vector2 anchorChipPos, float cellSize, float surfaceZ, VerticalAlign verticalAlign = VerticalAlign.Middle)",
+		"page": "Prefabs · LogicUnitVectorFont",
+		"href": "./prefabs.html#logic-unit-vector-font",
+		"summary": "Appends front-facing clockwise triangle vertices for multi-line text onto positions at depth surfaceZ, respecting Stationeers'…"
 	},
 	{
 		"title": "PrefabLocalization",
@@ -304,7 +664,7 @@ window.DOCS_INDEX = [
 		"title": "RegisterThing(int prefabHash, string displayName, string description = null)",
 		"page": "Recipes & Metadata · PrefabLocalization",
 		"href": "./recipes-metadata.html#prefab-localization",
-		"summary": "Creates a Localization.LocalizationThingDat with PrefabName = displayName and Description = description ?? string.Empty, then…"
+		"summary": "Creates a Localization.LocalizationThingDat with PrefabName = displayName ?? string.Empty and Description = description ??…"
 	},
 	{
 		"title": "RenameThing(int prefabHash, string newDisplayName)",
@@ -346,19 +706,13 @@ window.DOCS_INDEX = [
 		"title": "PrefabStationpedia",
 		"page": "Recipes & Metadata",
 		"href": "./recipes-metadata.html#prefab-stationpedia",
-		"summary": "Declarative registry for custom Stationpedia guide, lore, and filtered pages. Cached entries reapply via a Harmony postfix on…"
+		"summary": "Declarative registry for custom Stationpedia guide and filtered pages. Cached entries reapply automatically via a Harmony postfix…"
 	},
 	{
 		"title": "RegisterGuide(string key, string title, Func<string> bodyFactory, bool importantPage = true, int sortPriority = 10)",
 		"page": "Recipes & Metadata · PrefabStationpedia",
 		"href": "./recipes-metadata.html#prefab-stationpedia",
 		"summary": "Registers and caches a custom guide page (SPDAEntryType.Guides) for reapplication on Stationpedia.Regenerate."
-	},
-	{
-		"title": "RegisterLore(string key, string title, Func<string> bodyFactory, bool importantPage = false, int sortPriority = 10)",
-		"page": "Recipes & Metadata · PrefabStationpedia",
-		"href": "./recipes-metadata.html#prefab-stationpedia",
-		"summary": "Registers and caches a custom lore page (SPDAEntryType.Lore) for reapplication on Stationpedia.Regenerate."
 	},
 	{
 		"title": "RegisterPage(string key, string title, Func<string> bodyFactory, SPDAEntryType displayFilter, bool importantPage = false, int sortPriority = 10)",
@@ -370,7 +724,7 @@ window.DOCS_INDEX = [
 		"title": "ReapplyAll()",
 		"page": "Recipes & Metadata · PrefabStationpedia",
 		"href": "./recipes-metadata.html#prefab-stationpedia",
-		"summary": "Evaluates each bodyFactory, parses the page, and calls Stationpedia.Register (runs automatically after Stationpedia.Regenerate).…"
+		"summary": "Evaluates each bodyFactory, parses the page, and calls Stationpedia.Register (runs automatically after Stationpedia.Regenerate)…"
 	},
 	{
 		"title": "Reset()",
@@ -382,7 +736,7 @@ window.DOCS_INDEX = [
 		"title": "PrefabRecipeHelper",
 		"page": "Recipes & Metadata",
 		"href": "./recipes-metadata.html#prefab-recipe-helper",
-		"summary": "Injects recipes into a fabricator's DynamicThingRecipeComparable table (e.g. ToolManufactory.RecipeComparable…"
+		"summary": "Injects recipes into fabricator DynamicThingRecipeComparable tables (e.g. ToolManufactory.RecipeComparable…"
 	},
 	{
 		"title": "TryInjectRecipe(DynamicThingRecipeComparable target, string prefabName, Recipe recipe, MachineTier tier = MachineTier.TierOne, bool refreshList = false)",
@@ -391,28 +745,106 @@ window.DOCS_INDEX = [
 		"summary": "Checks target != null, finds prefabName via Prefab.Find<DynamicThing>, and guards against duplicates via…"
 	},
 	{
+		"title": "TryInjectItemRecipe(ItemRecipeComparable target, string prefabName, Recipe recipe, MachineTier tier = MachineTier.TierOne)",
+		"page": "Recipes & Metadata · PrefabRecipeHelper",
+		"href": "./recipes-metadata.html#prefab-recipe-helper",
+		"summary": "Finds prefabName via Prefab.Find<Item>, guards against duplicates via target.AllRecipes.ContainsValue(prefab), and injects into…"
+	},
+	{
 		"title": "InjectRecipe(DynamicThingRecipeComparable target, string prefabName, Recipe recipe, MachineTier tier = MachineTier.TierOne, bool refreshList = false)",
 		"page": "Recipes & Metadata · PrefabRecipeHelper",
 		"href": "./recipes-metadata.html#prefab-recipe-helper",
 		"summary": "Void wrapper around TryInjectRecipe."
 	},
 	{
-		"title": "StandaloneCircuitboardHelper",
+		"title": "PrefabKitRetirer",
 		"page": "Recipes & Metadata",
-		"href": "./recipes-metadata.html#standalone-circuitboard-helper",
-		"summary": "Suppresses vanilla GasDisplay, Circuitboard, and Motherboard device-linking logic for custom standalone Console circuitboards…"
+		"href": "./recipes-metadata.html#prefab-kit-retirer",
+		"summary": "Hides superseded kits and prefabs from the Creative Spawn Menu, fabricators, and Stationpedia while keeping them registered so…"
 	},
 	{
-		"title": "Register(string prefabName, bool blockConfigMode = false)",
-		"page": "Recipes & Metadata · StandaloneCircuitboardHelper",
-		"href": "./recipes-metadata.html#standalone-circuitboard-helper",
-		"summary": "Marks prefabName as a standalone circuitboard so vanilla patches treat it as operable without linked devices (and optionally…"
+		"title": "const string NotSpawnableTag",
+		"page": "Recipes & Metadata · PrefabKitRetirer",
+		"href": "./recipes-metadata.html#prefab-kit-retirer",
+		"summary": "Unity tag value \"NotSpawnable\" used by Stationeers to exclude prefabs from spawn and inventory lists."
 	},
 	{
-		"title": "IsRegistered(Motherboard board)",
-		"page": "Recipes & Metadata · StandaloneCircuitboardHelper",
-		"href": "./recipes-metadata.html#standalone-circuitboard-helper",
-		"summary": "Returns true if board matches a registered standalone circuitboard prefab name."
+		"title": "RetireKit(MultiConstructor retiredKit, MultiConstructor replacementKit = null, params DynamicThingRecipeComparable[] fabricators)",
+		"page": "Recipes & Metadata · PrefabKitRetirer",
+		"href": "./recipes-metadata.html#prefab-kit-retirer",
+		"summary": "Tags retiredKit as NotSpawnable, hides it in Stationpedia, removes it from spawn and fabricator menus, strips its recipe from any…"
+	},
+	{
+		"title": "TagAsNotSpawnable(Thing prefab)",
+		"page": "Recipes & Metadata · PrefabKitRetirer",
+		"href": "./recipes-metadata.html#prefab-kit-retirer",
+		"summary": "Sets tag = NotSpawnableTag and HideInStationpedia = true on prefab and any matching entries in…"
+	},
+	{
+		"title": "RemoveFromSpawnMenus(Thing prefab)",
+		"page": "Recipes & Metadata · PrefabKitRetirer",
+		"href": "./recipes-metadata.html#prefab-kit-retirer",
+		"summary": "Removes prefab from ImguiCreativeSpawnMenu.Spawnable, ImguiCreativeSpawnMenu.Focused, and InventoryManager.DynamicThingPrefabs."
+	},
+	{
+		"title": "RemoveFromFabricatorPrefabs(int prefabHash)",
+		"page": "Recipes & Metadata · PrefabKitRetirer",
+		"href": "./recipes-metadata.html#prefab-kit-retirer",
+		"summary": "Removes prefabHash from DynamicThing.DynamicThingPrefabs and InputPrefabs UI reference dictionaries, destroying the associated…"
+	},
+	{
+		"title": "StripRecipeFromComparable(DynamicThingRecipeComparable comparable, string prefabName, bool refreshList = false)",
+		"page": "Recipes & Metadata · PrefabKitRetirer",
+		"href": "./recipes-metadata.html#prefab-kit-retirer",
+		"summary": "Strips recipes matching prefabName from comparable.AllRecipes and comparable._initialAllRecipes, calling GenerateRecipieList()…"
+	},
+	{
+		"title": "RebindConstructorLookup(Structure variant, MultiConstructor addKit, MultiConstructor removeKit = null)",
+		"page": "Recipes & Metadata · PrefabKitRetirer",
+		"href": "./recipes-metadata.html#prefab-kit-retirer",
+		"summary": "Updates ElectronicReader._constructKitLookup so Stationpedia's \"Constructed By\" list for variant removes removeKit and includes…"
+	},
+	{
+		"title": "TraderRegistrationHelper",
+		"page": "Recipes & Metadata",
+		"href": "./recipes-metadata.html#trader-registration-helper",
+		"summary": "Idempotent builder, registration, and load-order-independent cross-mod merge helper for custom Stationeers TraderData entries…"
+	},
+	{
+		"title": "const string SharedSmugglerTraderId",
+		"page": "Recipes & Metadata · TraderRegistrationHelper",
+		"href": "./recipes-metadata.html#trader-registration-helper",
+		"summary": "Canonical TraderData.Id (\"CozyContrabandSmuggler\") shared by mods contributing items to the Unregistered Vessel smuggler."
+	},
+	{
+		"title": "FindById(string traderId)",
+		"page": "Recipes & Metadata · TraderRegistrationHelper",
+		"href": "./recipes-metadata.html#trader-registration-helper",
+		"summary": "Returns the registered TraderData in TraderData.AllTraderData matching traderId, or null."
+	},
+	{
+		"title": "IsRegistered(string traderId)",
+		"page": "Recipes & Metadata · TraderRegistrationHelper",
+		"href": "./recipes-metadata.html#trader-registration-helper",
+		"summary": "Returns true if a TraderData with traderId is already registered."
+	},
+	{
+		"title": "CreateSell(string prefabName, float value, int minStock, int maxStockExclusive, float chance = 1f)",
+		"page": "Recipes & Metadata · TraderRegistrationHelper",
+		"href": "./recipes-metadata.html#trader-registration-helper",
+		"summary": "Builds a SellData entry for a single prefab with credit price value, stock range [minStock, maxStockExclusive), and appearance…"
+	},
+	{
+		"title": "EnsureRegistered(string traderId, IReadOnlyList<string> slotTypes, IReadOnlyList<string> names, IReadOnlyList<SellData> sells, IReadOnlyList<string> vanillaBuyIds = null, ShuttleVariant shuttleVariant = ShuttleVariant.None, Action<string> logInfo = null, Action<string> logError = null)",
+		"page": "Recipes & Metadata · TraderRegistrationHelper",
+		"href": "./recipes-metadata.html#trader-registration-helper",
+		"summary": "Registers a new TraderData if traderId is not already present, silently skipping any vanillaBuyIds absent from DataCollection…"
+	},
+	{
+		"title": "EnsureRegisteredOrMerge(string traderId, IReadOnlyList<string> slotTypes, IReadOnlyList<string> names, IReadOnlyList<SellData> sells, IReadOnlyList<string> vanillaBuyIds = null, ShuttleVariant shuttleVariant = ShuttleVariant.None, Action<string> logInfo = null, Action<string> logError = null)",
+		"page": "Recipes & Metadata · TraderRegistrationHelper",
+		"href": "./recipes-metadata.html#trader-registration-helper",
+		"summary": "Registers traderId if absent, or merges non-duplicate slot types, names, sells, and valid vanilla buy IDs into the existing…"
 	},
 	{
 		"title": "EmbeddedAssetPack",
@@ -451,10 +883,16 @@ window.DOCS_INDEX = [
 		"summary": "Loads an embedded .glb.gz/.glb and returns its first mesh with root-relative node transforms baked into vertices and normals."
 	},
 	{
-		"title": "LoadTexture(params string[] candidates) / LoadTexture(bool mipChain = true, bool readable = false, params string[] candidates)",
+		"title": "LoadNamedMesh(string modelStem, string nodeName)",
 		"page": "Assets & Materials · EmbeddedAssetPack",
 		"href": "./materials-assets.html#embedded-asset-pack",
-		"summary": "Loads and caches an embedded texture, preferring pre-compressed .dds.gz/.dds (DXT1/DXT5) over .png (runtime DXT compression when…"
+		"summary": "Resolves a specific named child mesh (case-insensitively) from a multi-object embedded .glb.gz/.glb with its root-relative node…"
+	},
+	{
+		"title": "LoadTexture(params string[] candidates)",
+		"page": "Assets & Materials · EmbeddedAssetPack",
+		"href": "./materials-assets.html#embedded-asset-pack",
+		"summary": "Loads and caches an embedded texture with mipmaps enabled and GPU-only readback, preferring pre-compressed .dds.gz/.dds…"
 	},
 	{
 		"title": "LoadAudioClip(params string[] candidates)",
@@ -472,13 +910,13 @@ window.DOCS_INDEX = [
 		"title": "PrefabMaterialHelper",
 		"page": "Assets & Materials",
 		"href": "./materials-assets.html#prefab-material-helper",
-		"summary": "Resolves Stationeers' surface shader from vanilla prefabs, creates matte and cutout decal materials, configures Unity Standard…"
+		"summary": "Resolves Stationeers' surface shader from vanilla prefabs, creates dark display glass, matte, glossy, emissive (backed by…"
 	},
 	{
 		"title": "StandardBlendMode",
 		"page": "Assets & Materials · PrefabMaterialHelper",
 		"href": "./materials-assets.html#standard-blend-mode",
-		"summary": "Enum values for StandardBlendMode."
+		"summary": "Members and values for StandardBlendMode."
 	},
 	{
 		"title": "Cutout",
@@ -499,16 +937,34 @@ window.DOCS_INDEX = [
 		"summary": "Premultiplied alpha transparency (_Mode = 3, depth write disabled, default render queue 3000)."
 	},
 	{
+		"title": "GetOrCreateDarkGlassMaterial()",
+		"page": "Assets & Materials · PrefabMaterialHelper",
+		"href": "./materials-assets.html#prefab-material-helper",
+		"summary": "Returns a cached dark low-glare Standard material (metallic: 0.15f, glossiness: 0.72f, HideAndDontSave) for unpowered CRT/LCD…"
+	},
+	{
 		"title": "CreateMatteMaterial(Thing owner, string name = null, float glossiness = 0.15f, float metallic = 0f)",
 		"page": "Assets & Materials · PrefabMaterialHelper",
 		"href": "./materials-assets.html#prefab-material-helper",
 		"summary": "Creates an opaque matte material bound to ResolveStationeersShader(owner) (falling back to Unlit/Texture), ready for dynamic…"
 	},
 	{
+		"title": "CreateGlossyMaterial(string name, Color color, float metallic = 0.2f, float glossiness = 0.9f, Texture2D albedo = null, bool useStationeersTemplate = false, HideFlags hideFlags = HideFlags.HideAndDontSave)",
+		"page": "Assets & Materials · PrefabMaterialHelper",
+		"href": "./materials-assets.html#prefab-material-helper",
+		"summary": "Creates a glossy or metallic Standard/StandardInstanced material (backed by PrefabGlossyMaterialHelper) with specular highlights…"
+	},
+	{
+		"title": "CreateEmissiveMaterial(string name, Color color, float emissionIntensity = 1.45f, float metallic = 0.05f, float glossiness = 0.86f, Color? emissionColor = null, bool useStationeersTemplate = false, HideFlags hideFlags = HideFlags.HideAndDontSave)",
+		"page": "Assets & Materials · PrefabMaterialHelper",
+		"href": "./materials-assets.html#prefab-material-helper",
+		"summary": "Creates a glossy emissive Standard/StandardInstanced material (backed by PrefabGlossyMaterialHelper) with _EMISSION enabled…"
+	},
+	{
 		"title": "CreateCutoutDecalMaterial(Material sourceTemplate = null, float cutoff = 0.35f, float glossiness = 0.15f, float metallic = 0f, HideFlags hideFlags = HideFlags.None)",
 		"page": "Assets & Materials · PrefabMaterialHelper",
 		"href": "./materials-assets.html#prefab-material-helper",
-		"summary": "Creates a deferred-lit Standard Cutout material for flush decals and icons (receives room lighting/shadows, discards transparent…"
+		"summary": "Creates a deferred-lit Standard Cutout material for flush decals and icons (receives room lighting and shadows, discards…"
 	},
 	{
 		"title": "ConfigureStandardBlendMode(Material mat, StandardBlendMode mode, float cutoff = 0.35f, int? renderQueueOverride = null)",
@@ -553,12 +1009,6 @@ window.DOCS_INDEX = [
 		"summary": "RemapPixels wrapper replacing pixels matching IsWithinColorBand(p, targetRgb, channelTolerance) with replacementRgb. Caller owns…"
 	},
 	{
-		"title": "ApplyBundleMeshAndMaterials(GameObject target, GameObject bundleModel, Thing vanillaTemplate = null, bool trackForReset = true)",
-		"page": "Assets & Materials · PrefabMaterialHelper",
-		"href": "./materials-assets.html#prefab-material-helper",
-		"summary": "Copies the first MeshFilter.sharedMesh and mapped MeshRenderer.sharedMaterials from bundleModel onto target, rebinding shaders to…"
-	},
-	{
 		"title": "InstantiateBundleModel(Thing target, GameObject bundleModel, Thing vanillaTemplate = null, Vector3? eulerCorrection = null, bool alignToVanillaBounds = true, bool trackForReset = true, bool preserveBundleTransform = false)",
 		"page": "Assets & Materials · PrefabMaterialHelper",
 		"href": "./materials-assets.html#prefab-material-helper",
@@ -568,7 +1018,7 @@ window.DOCS_INDEX = [
 		"title": "Reset()",
 		"page": "Assets & Materials · PrefabMaterialHelper",
 		"href": "./materials-assets.html#prefab-material-helper",
-		"summary": "Destroys cloned materials tracked by ApplyBundleMeshAndMaterials and InstantiateBundleModel (called by PrefabCloneHelper.Reset())."
+		"summary": "Destroys the cached dark glass material and any cloned materials tracked by InstantiateBundleModel (called by…"
 	},
 	{
 		"title": "PrefabSurfaceHelper",
@@ -601,6 +1051,12 @@ window.DOCS_INDEX = [
 		"summary": "Replaces every material slot on thing's MeshRenderers whose cleaned name matches namePredicate with replacement, syncing…"
 	},
 	{
+		"title": "ApplyWorldAlignedUvs(MeshFilter filter, MeshRenderer renderer, Func<string, bool> slotPredicate, float tileMeters = 2.0f)",
+		"page": "Assets & Materials · PrefabSurfaceHelper",
+		"href": "./materials-assets.html#prefab-surface-helper",
+		"summary": "Clones filter's readable mesh (via PrefabWorldUvHelper), projects world-space box-mapped UVs tiled every tileMeters onto vertices…"
+	},
+	{
 		"title": "MaterialVariantCache<TKey>",
 		"page": "Assets & Materials",
 		"href": "./materials-assets.html#material-variant-cache",
@@ -610,7 +1066,7 @@ window.DOCS_INDEX = [
 		"title": "GetOrCreate(Material baseMaterial, TKey variantKey, string variantName, Action<Material> configure)",
 		"page": "Assets & Materials · MaterialVariantCache<TKey>",
 		"href": "./materials-assets.html#material-variant-cache",
-		"summary": "Returns a cached variant for (baseMaterial, variantKey), or clones baseMaterial (HideAndDontSave), runs configure, and caches it.…"
+		"summary": "Returns a cached variant for (baseMaterial, variantKey), or clones baseMaterial (HideAndDontSave), runs configure, and caches it…"
 	},
 	{
 		"title": "GetOrCreateWithTexture(Material baseMaterial, TKey variantKey, string variantName, Func<Material, Texture2D> configure)",
@@ -637,40 +1093,34 @@ window.DOCS_INDEX = [
 		"summary": "Destroys cached material clones and tracked textures, then clears the cache. Call on Prefab.Clear and shutdown."
 	},
 	{
-		"title": "PrefabClothingHelper",
+		"title": "MaterialTintHelper",
 		"page": "Assets & Materials",
-		"href": "./materials-assets.html#prefab-clothing-helper",
-		"summary": "Re-textures cloned equipment hierarchies and clones worn ClothingItem meshes under a dormant root without mutating vanilla…"
+		"href": "./materials-assets.html#material-tint-helper",
+		"summary": "Applies cached colour tints across every Renderer in a cloned prefab hierarchy via a MaterialVariantCache<Color32>."
 	},
 	{
-		"title": "TrackAsset(Object asset)",
-		"page": "Assets & Materials · PrefabClothingHelper",
-		"href": "./materials-assets.html#prefab-clothing-helper",
-		"summary": "Tracks a runtime Unity Object for disposal on Reset()."
+		"title": "ApplyColorTint(GameObject root, Color tint, MaterialVariantCache<Color32> cache, float blend = 0.72f)",
+		"page": "Assets & Materials · MaterialTintHelper",
+		"href": "./materials-assets.html#material-tint-helper",
+		"summary": "Replaces each renderer's sharedMaterials beneath root with a cached variant whose _Color is interpolated towards tint by blend…"
 	},
 	{
-		"title": "ApplyTextureToHierarchy(GameObject root, Texture2D texture, string materialHint, bool fallbackIndexZero = false)",
-		"page": "Assets & Materials · PrefabClothingHelper",
-		"href": "./materials-assets.html#prefab-clothing-helper",
-		"summary": "Clones materials matching materialHint (against material or main texture name) on all Renderers under root, assigns texture to…"
+		"title": "PrefabSwatchHelper",
+		"page": "Assets & Materials",
+		"href": "./materials-assets.html#prefab-swatch-helper",
+		"summary": "Applies vanilla ColorType paint swatches onto prefabs and binds single-material custom item meshes with automatic bounds fitting…"
 	},
 	{
-		"title": "ReplaceClothingItemTextureInPlace(ClothingItem item, Texture2D texture)",
-		"page": "Assets & Materials · PrefabClothingHelper",
-		"href": "./materials-assets.html#prefab-clothing-helper",
-		"summary": "Clones and re-textures non-skin materials on item.SkinnedMeshRenderer in place, skipping item.SkinMaterialIndex. No-op on…"
+		"title": "ApplySwatch(Thing prefab, ColorType colorType, bool setInteractColor = false)",
+		"page": "Assets & Materials · PrefabSwatchHelper",
+		"href": "./materials-assets.html#prefab-swatch-helper",
+		"summary": "Resolves GameManager.GetColorSwatch((int)colorType) and assigns prefab.CustomColor, prefab.PaintableMaterial, and (when…"
 	},
 	{
-		"title": "CloneClothingItemWithTexture(ClothingItem sourceItem, string cloneName, Texture2D texture, params string[] materialHints)",
-		"page": "Assets & Materials · PrefabClothingHelper",
-		"href": "./materials-assets.html#prefab-clothing-helper",
-		"summary": "Clones sourceItem and its worn SkinnedMeshRenderer under a hidden dormant holder, applying texture to matching non-skin materials…"
-	},
-	{
-		"title": "Reset()",
-		"page": "Assets & Materials · PrefabClothingHelper",
-		"href": "./materials-assets.html#prefab-clothing-helper",
-		"summary": "Destroys tracked materials, cloned clothing items, and the hidden worn-mesh holder (called by PrefabCloneHelper.Reset())."
+		"title": "ApplySingleMeshWithSwatch(Thing prefab, Mesh mesh, ColorType colorType, Vector3 viewDir, Thing fallbackSource = null, float cameraRollDeg = 0f)",
+		"page": "Assets & Materials · PrefabSwatchHelper",
+		"href": "./materials-assets.html#prefab-swatch-helper",
+		"summary": "Applies colorType, assigns mesh and the swatch material onto the prefab's primary MeshFilter/MeshRenderer, rebuilds…"
 	},
 	{
 		"title": "PrefabMeshNormalRepair",
@@ -688,13 +1138,85 @@ window.DOCS_INDEX = [
 		"title": "RepairRendererMeshes(GameObject modelRoot, int subMeshIndex = -1)",
 		"page": "Assets & Materials · PrefabMeshNormalRepair",
 		"href": "./materials-assets.html#prefab-mesh-normal-repair",
-		"summary": "Repairs every MeshFilter under modelRoot (including inactive children) and replaces sharedMesh when a repaired clone is produced.…"
+		"summary": "Repairs every MeshFilter under modelRoot (including inactive children) and replaces sharedMesh when a repaired clone is produced…"
 	},
 	{
 		"title": "Reset()",
 		"page": "Assets & Materials · PrefabMeshNormalRepair",
 		"href": "./materials-assets.html#prefab-mesh-normal-repair",
 		"summary": "Destroys all owned repaired mesh clones and clears the repair cache."
+	},
+	{
+		"title": "MeshPlaneSplitter",
+		"page": "Assets & Materials",
+		"href": "./materials-assets.html#mesh-plane-splitter",
+		"summary": "Clips readable meshes along a target-space Z = 0 plane so front (positive-Z) and rear (negative-Z) faces can receive independent…"
+	},
+	{
+		"title": "SplitPlaneMesh",
+		"page": "Assets & Materials · MeshPlaneSplitter",
+		"href": "./materials-assets.html#split-plane-mesh",
+		"summary": "Members and values for SplitPlaneMesh."
+	},
+	{
+		"title": "Mesh",
+		"page": "Assets & Materials · SplitPlaneMesh",
+		"href": "./materials-assets.html#split-plane-mesh",
+		"summary": "Owned split mesh instance containing clipped submeshes."
+	},
+	{
+		"title": "SourceSubmesh",
+		"page": "Assets & Materials · SplitPlaneMesh",
+		"href": "./materials-assets.html#split-plane-mesh",
+		"summary": "Maps each output submesh index back to its original source submesh index."
+	},
+	{
+		"title": "IsSplitSubmesh",
+		"page": "Assets & Materials · SplitPlaneMesh",
+		"href": "./materials-assets.html#split-plane-mesh",
+		"summary": "Indicates whether each output submesh was clipped across the split plane."
+	},
+	{
+		"title": "IsNegativeSide",
+		"page": "Assets & Materials · SplitPlaneMesh",
+		"href": "./materials-assets.html#split-plane-mesh",
+		"summary": "Indicates whether each clipped output submesh lies on the negative-Z side."
+	},
+	{
+		"title": "SplitPlaneMesh(Mesh mesh, int[] sourceSubmesh, bool[] isSplitSubmesh, bool[] isNegativeSide)",
+		"page": "Assets & Materials · SplitPlaneMesh",
+		"href": "./materials-assets.html#split-plane-mesh",
+		"summary": "Initialises a split-mesh descriptor wrapping read-only submesh metadata arrays."
+	},
+	{
+		"title": "GetOrCreate(Mesh source, Matrix4x4 meshToPlaneSpace, int submeshMask)",
+		"page": "Assets & Materials · MeshPlaneSplitter",
+		"href": "./materials-assets.html#mesh-plane-splitter",
+		"summary": "Returns a cached SplitPlaneMesh where each submesh bit set in submeshMask is clipped across the Z = 0 plane of meshToPlaneSpace…"
+	},
+	{
+		"title": "Reset()",
+		"page": "Assets & Materials · MeshPlaneSplitter",
+		"href": "./materials-assets.html#mesh-plane-splitter",
+		"summary": "Destroys all cached split meshes and clears the cache (called by PrefabCloneHelper.Reset())."
+	},
+	{
+		"title": "PrefabMeshOverrideHelper",
+		"page": "Assets & Materials",
+		"href": "./materials-assets.html#prefab-mesh-override-helper",
+		"summary": "Swaps meshes on live Thing instances while keeping ThingRenderer.SharedMesh in sync, and registers additional child renderers in…"
+	},
+	{
+		"title": "SwapRendererMesh(Thing owner, Transform target, Mesh mesh)",
+		"page": "Assets & Materials · PrefabMeshOverrideHelper",
+		"href": "./materials-assets.html#prefab-mesh-override-helper",
+		"summary": "Replaces target's MeshFilter.sharedMesh with mesh and synchronises the matching ThingRenderer.SharedMesh on owner. No-op on…"
+	},
+	{
+		"title": "RegisterPaintableRenderer(Thing owner, MeshRenderer renderer, Func<int, bool> isPaintableSubmesh = null)",
+		"page": "Assets & Materials · PrefabMeshOverrideHelper",
+		"href": "./materials-assets.html#prefab-mesh-override-helper",
+		"summary": "Ensures renderer is wrapped in owner.Renderers, initialises property dictionaries, and appends CustomColorMapping entries to…"
 	},
 	{
 		"title": "PrefabTextureHelper",
@@ -838,25 +1360,31 @@ window.DOCS_INDEX = [
 		"title": "PrefabThumbnailRenderer",
 		"page": "Textures & Thumbnails",
 		"href": "./textures-thumbnails.html#prefab-thumbnail-renderer",
-		"summary": "Renders transparent, alpha-cropped 3D sprites without touching the live scene. Builds a temporary mesh-only stage on Unity layer…"
+		"summary": "Renders transparent, alpha-cropped 3D sprites without touching the live scene (backed by internal…"
 	},
 	{
-		"title": "RenderSprite(Thing target, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.05f, int renderSize = 256, string spriteName = null, bool trackForReset = false, bool softShadows = false, Color? ambientLight = null, Func<Material, Material> materialOverride = null)",
+		"title": "RenderSprite(Thing target, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.05f, int renderSize = 256, string spriteName = null, bool trackForReset = false, bool softShadows = false, Color? ambientLight = null, Func<Material, Material> materialOverride = null, float keyLightIntensity = 1.18f)",
 		"page": "Textures & Thumbnails · PrefabThumbnailRenderer",
 		"href": "./textures-thumbnails.html#prefab-thumbnail-renderer",
 		"summary": "Renders target's enabled MeshRenderers into an alpha-cropped square mipmapped Sprite (100 PPU, centre pivot). Defaults: viewDir =…"
 	},
 	{
-		"title": "AssignRenderedThumbnail(Thing prefab, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.04f, int renderSize = 512, bool softShadows = true, Color? ambientLight = null, Thing fallbackSource = null)",
+		"title": "AssignRenderedThumbnail(Thing prefab, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.04f, int renderSize = 512, bool softShadows = true, Color? ambientLight = null, Thing fallbackSource = null, float keyLightIntensity = 1.18f)",
 		"page": "Textures & Thumbnails · PrefabThumbnailRenderer",
 		"href": "./textures-thumbnails.html#prefab-thumbnail-renderer",
 		"summary": "Renders a tracked sprite named $\"{prefab.PrefabName}_Thumb\" (default 512×512, softShadows: true, ambientLight: (0.14, 0.14…"
 	},
 	{
+		"title": "AssignRenderedThumbnail(Thing prefab, Func<Material, Material> materialOverride, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.04f, int renderSize = 512, bool softShadows = true, Color? ambientLight = null, Thing fallbackSource = null, float keyLightIntensity = 1.18f)",
+		"page": "Textures & Thumbnails · PrefabThumbnailRenderer",
+		"href": "./textures-thumbnails.html#prefab-thumbnail-renderer",
+		"summary": "Overload of AssignRenderedThumbnail accepting a per-material materialOverride callback so icons can swap temporary preview…"
+	},
+	{
 		"title": "SyncAllInputPrefabsThumbnails()",
 		"page": "Textures & Thumbnails · PrefabThumbnailRenderer",
 		"href": "./textures-thumbnails.html#prefab-thumbnail-renderer",
-		"summary": "Re-applies rendered sprites for every prefab registered via AssignRenderedThumbnail once InputPrefabs.PrefabReferences has been…"
+		"summary": "Reapplies rendered sprites for every prefab registered via AssignRenderedThumbnail once InputPrefabs.PrefabReferences has been…"
 	},
 	{
 		"title": "Reset()",

@@ -41,19 +41,20 @@
 			<section class="page-intro">
 				<h1>Textures &amp; Thumbnails</h1>
 				<p class="lead">
-					Read back and downscale textures, recolour PCB solder masks, control emission, load sprites,
-					sample <code>ColorSwatch</code> palettes, dispose texture caches, and render off-screen 3D
-					thumbnails.
+					Texture utilities in <code>src/Materials/</code> and off-screen 3D icon rendering in
+					<code>src/Thumbnails/</code>: read back and downscale textures, recolour PCB solder masks, control
+					emission, load sprites, sample <code>ColorSwatch</code> palettes, dispose texture caches, and render
+					alpha-cropped 3D thumbnails.
 				</p>
 			</section>
 
 			<section aria-labelledby="prefab-texture-helper">
 				<h2 id="prefab-texture-helper"><code>PrefabTextureHelper</code></h2>
-				<p class="decl">public static class PrefabTextureHelper &middot; Stationeers.PrefabKit</p>
+				<p class="decl">public static partial class PrefabTextureHelper &middot; Stationeers.PrefabKit &middot; src/Materials/PrefabTextureHelper.cs, PrefabTextureHelper.Sprites.cs</p>
 				<p>
 					GPU-to-CPU texture readback, aspect-preserving downscaling, HSV PCB solder-mask recolouring,
-					centre-cropped cover UV tiling, perceived luminance, paint-swatch index lookup, and Standard-shader
-					emission control.
+					centre-cropped cover UV tiling, perceived luminance, paint-swatch index lookup, Standard-shader
+					emission control, and headless-safe PNG/JPEG/monochrome <code>Sprite</code> loading.
 				</p>
 
 				<div tabindex="0" role="region" aria-labelledby="texture-helper-caption" class="table-wrapper">
@@ -213,7 +214,7 @@ if (isPowered) {
 
 			<section aria-labelledby="swatch-palette-sampler">
 				<h2 id="swatch-palette-sampler"><code>SwatchPaletteSampler</code></h2>
-				<p class="decl">public static class SwatchPaletteSampler &middot; Stationeers.PrefabKit</p>
+				<p class="decl">public static class SwatchPaletteSampler &middot; Stationeers.PrefabKit &middot; src/Materials/SwatchPaletteSampler.cs</p>
 				<p>
 					Samples and caches cells from Stationeers' 4&times;4 <code>ColorSwatch</code> palette textures
 					(columns <code>0..3</code> left-to-right, rows <code>0..3</code> top-to-bottom). Cleared by
@@ -255,7 +256,7 @@ if (isPowered) {
 
 			<section aria-labelledby="prefab-cache-cleanup">
 				<h2 id="prefab-cache-cleanup"><code>PrefabCacheCleanup</code></h2>
-				<p class="decl">public static class PrefabCacheCleanup &middot; Stationeers.PrefabKit</p>
+				<p class="decl">public static class PrefabCacheCleanup &middot; Stationeers.PrefabKit &middot; src/Thumbnails/PrefabCacheCleanup.cs</p>
 				<p>
 					Destruction helpers for mod-owned <code>Texture2D</code> and <code>Sprite</code> caches cleared
 					on <code>Prefab.Clear</code> or plugin shutdown.
@@ -304,11 +305,12 @@ if (isPowered) {
 
 			<section aria-labelledby="prefab-thumbnail-renderer">
 				<h2 id="prefab-thumbnail-renderer"><code>PrefabThumbnailRenderer</code></h2>
-				<p class="decl">public static class PrefabThumbnailRenderer &middot; Stationeers.PrefabKit</p>
+				<p class="decl">public static class PrefabThumbnailRenderer &middot; Stationeers.PrefabKit &middot; src/Thumbnails/PrefabThumbnailRenderer.cs</p>
 				<p>
-					Renders transparent, alpha-cropped 3D sprites without touching the live scene. Builds a temporary
-					mesh-only stage on Unity <strong>layer 30</strong> at <code>(-5200, -5200, -5200)</code>, masks scene
-					lights off layer 30, renders with an isolated directional key light and flat ambient, restores
+					Renders transparent, alpha-cropped 3D sprites without touching the live scene (backed by internal
+					<code>src/Thumbnails/ThumbnailRenderPipeline.cs</code>). Builds a temporary mesh-only stage on Unity
+					<strong>layer 30</strong> at <code>(-5200, -5200, -5200)</code>, masks scene lights off layer 30,
+					renders with an isolated directional key light and flat ambient, restores
 					<code>Light.cullingMask</code> and <code>RenderSettings</code> in a <code>finally</code> block, and
 					crops around <code>alpha &gt; 12</code>.
 				</p>
@@ -325,35 +327,44 @@ if (isPowered) {
 						</thead>
 						<tbody>
 							<tr>
-								<td data-label="Signature"><code>RenderSprite(Thing target, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.05f, int renderSize = 256, string spriteName = null, bool trackForReset = false, bool softShadows = false, Color? ambientLight = null, Func&lt;Material, Material&gt; materialOverride = null)</code></td>
+								<td data-label="Signature"><code>RenderSprite(Thing target, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.05f, int renderSize = 256, string spriteName = null, bool trackForReset = false, bool softShadows = false, Color? ambientLight = null, Func&lt;Material, Material&gt; materialOverride = null, float keyLightIntensity = 1.18f)</code></td>
 								<td data-label="Returns"><code>Sprite</code></td>
 								<td data-label="Behaviour">
 									Renders <code>target</code>'s enabled <code>MeshRenderer</code>s into an alpha-cropped
 									square mipmapped <code>Sprite</code> (100 PPU, centre pivot). Defaults:
-									<code>viewDir = (-0.48, 0.36, 0.80)</code>, <code>ambientLight = (0.20, 0.21, 0.24)</code>.
-									<code>materialOverride</code> swaps materials during the render without mutating the prefab.
-									Set <code>trackForReset: true</code> to dispose on <code>Reset()</code>. Returns
-									<code>null</code> when headless or on failure.
+									<code>viewDir = (-0.48, 0.36, 0.80)</code>, <code>ambientLight = (0.20, 0.21, 0.24)</code>,
+									<code>keyLightIntensity = 1.18f</code>. <code>materialOverride</code> swaps materials
+									during the render without mutating the prefab. Set <code>trackForReset: true</code> to
+									dispose on <code>Reset()</code>. Returns <code>null</code> when headless or on failure.
 								</td>
 							</tr>
 							<tr>
-								<td data-label="Signature"><code>AssignRenderedThumbnail(Thing prefab, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.04f, int renderSize = 512, bool softShadows = true, Color? ambientLight = null, Thing fallbackSource = null)</code></td>
+								<td data-label="Signature"><code>AssignRenderedThumbnail(Thing prefab, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.04f, int renderSize = 512, bool softShadows = true, Color? ambientLight = null, Thing fallbackSource = null, float keyLightIntensity = 1.18f)</code></td>
 								<td data-label="Returns"><code>Sprite</code></td>
 								<td data-label="Behaviour">
 									Renders a tracked sprite named <code>$"{prefab.PrefabName}_Thumb"</code> (default
 									512&times;512, <code>softShadows: true</code>,
-									<code>ambientLight: (0.14, 0.14, 0.16)</code>), assigns it to
-									<code>prefab.Thumbnail</code> and <code>prefab.Thumbnails</code> (falling back to
-									<code>fallbackSource.Thumbnail</code> if rendering returns <code>null</code>), tracks
-									<code>prefab</code> for <code>SyncAllInputPrefabsThumbnails()</code>, and immediately
-									calls <code>PrefabRegistryHelper.SyncInputPrefabsThumbnail(prefab)</code>.
+									<code>ambientLight: (0.14, 0.14, 0.16)</code>, <code>keyLightIntensity: 1.18f</code>),
+									assigns it to <code>prefab.Thumbnail</code> and <code>prefab.Thumbnails</code> (falling
+									back to <code>fallbackSource.Thumbnail</code> if rendering returns <code>null</code>),
+									tracks <code>prefab</code> for <code>SyncAllInputPrefabsThumbnails()</code>, and
+									immediately calls <code>PrefabRegistryHelper.SyncInputPrefabsThumbnail(prefab)</code>.
+								</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>AssignRenderedThumbnail(Thing prefab, Func&lt;Material, Material&gt; materialOverride, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.04f, int renderSize = 512, bool softShadows = true, Color? ambientLight = null, Thing fallbackSource = null, float keyLightIntensity = 1.18f)</code></td>
+								<td data-label="Returns"><code>Sprite</code></td>
+								<td data-label="Behaviour">
+									Overload of <code>AssignRenderedThumbnail</code> accepting a per-material
+									<code>materialOverride</code> callback so icons can swap temporary preview materials
+									without mutating the live prefab's shared materials.
 								</td>
 							</tr>
 							<tr>
 								<td data-label="Signature"><code>SyncAllInputPrefabsThumbnails()</code></td>
 								<td data-label="Returns"><code>void</code></td>
 								<td data-label="Behaviour">
-									Re-applies rendered sprites for every prefab registered via
+									Reapplies rendered sprites for every prefab registered via
 									<code>AssignRenderedThumbnail</code> once <code>InputPrefabs.PrefabReferences</code>
 									has been populated.
 								</td>

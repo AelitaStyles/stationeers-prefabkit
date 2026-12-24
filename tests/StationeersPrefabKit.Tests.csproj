@@ -19,8 +19,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Compile Include="../src/MaterialVariantCache.cs" Link="Production/MaterialVariantCache.cs" />
-		<Compile Include="../src/Assets/BinaryAssetUtils.cs" Link="Production/Assets/BinaryAssetUtils.cs" />
+		<Compile Include="../src/Assets/BinaryAssetHelper.cs" Link="Production/Assets/BinaryAssetHelper.cs" />
 		<Compile Include="../src/Assets/MinimalJson.cs" Link="Production/Assets/MinimalJson.cs" />
 		<Compile Include="../src/Assets/GlbDataParser.cs" Link="Production/Assets/GlbDataParser.cs" />
 		<Compile Include="../src/Assets/GlbMeshTransformBaker.cs" Link="Production/Assets/GlbMeshTransformBaker.cs" />
@@ -28,12 +27,18 @@
 		<Compile Include="../src/Assets/DdsTextureLoader.cs" Link="Production/Assets/DdsTextureLoader.cs" />
 		<Compile Include="../src/Assets/WavAudioDecoder.cs" Link="Production/Assets/WavAudioDecoder.cs" />
 		<Compile Include="../src/Assets/EmbeddedAssetPack.cs" Link="Production/Assets/EmbeddedAssetPack.cs" />
-		<Compile Include="../src/PrefabLocalization.cs" Link="Production/PrefabLocalization.cs" />
-		<Compile Include="../src/BundleModelHelper.cs" Link="Production/BundleModelHelper.cs" />
-		<Compile Include="../src/PrefabMaterialHelper.cs" Link="Production/PrefabMaterialHelper.cs" />
-		<Compile Include="../src/PrefabSurfaceHelper.cs" Link="Production/PrefabSurfaceHelper.cs" />
-		<Compile Include="../src/PrefabRecipeHelper.cs" Link="Production/PrefabRecipeHelper.cs" />
-		<Compile Include="../src/PrefabTextureHelper.cs" Link="Production/PrefabTextureHelper.cs" />
+		<Compile Include="../src/LogicUnits/LogicUnitFaceLayout.cs" Link="Production/LogicUnits/LogicUnitFaceLayout.cs" />
+		<Compile Include="../src/LogicUnits/LogicUnitVectorFont.cs" Link="Production/LogicUnits/LogicUnitVectorFont.cs" />
+		<Compile Include="../src/Materials/BundleModelHelper.cs" Link="Production/Materials/BundleModelHelper.cs" />
+		<Compile Include="../src/Materials/MaterialVariantCache.cs" Link="Production/Materials/MaterialVariantCache.cs" />
+		<Compile Include="../src/Materials/MaterialTintHelper.cs" Link="Production/Materials/MaterialTintHelper.cs" />
+		<Compile Include="../src/Materials/PrefabGlossyMaterialHelper.cs" Link="Production/Materials/PrefabGlossyMaterialHelper.cs" />
+		<Compile Include="../src/Materials/PrefabMaterialHelper.cs" Link="Production/Materials/PrefabMaterialHelper.cs" />
+		<Compile Include="../src/Materials/PrefabSurfaceHelper.cs" Link="Production/Materials/PrefabSurfaceHelper.cs" />
+		<Compile Include="../src/Materials/PrefabTextureHelper.cs" Link="Production/Materials/PrefabTextureHelper.cs" />
+		<Compile Include="../src/Meshes/PrefabWorldUvHelper.cs" Link="Production/Meshes/PrefabWorldUvHelper.cs" />
+		<Compile Include="../src/Metadata/PrefabLocalization.cs" Link="Production/Metadata/PrefabLocalization.cs" />
+		<Compile Include="../src/Metadata/PrefabRecipeHelper.cs" Link="Production/Metadata/PrefabRecipeHelper.cs" />
 	</ItemGroup>
 
 	<ItemGroup>
