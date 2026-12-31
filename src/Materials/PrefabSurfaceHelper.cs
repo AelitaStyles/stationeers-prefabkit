@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Assets.Scripts.Objects;
-using Assets.Scripts.Objects.Items;
 using UnityEngine;
 
 namespace Stationeers.PrefabKit;
@@ -16,9 +15,6 @@ namespace Stationeers.PrefabKit;
 /// materials while keeping <see cref="ThingRenderer"/> caches in sync.
 /// </summary>
 public static class PrefabSurfaceHelper {
-	private static readonly int BumpMapId = Shader.PropertyToID("_BumpMap");
-	private static readonly int BumpScaleId = Shader.PropertyToID("_BumpScale");
-
 	/// <summary>
 	/// Creates a <c>StandardInstanced</c> surface material (cloned from <c>ItemSprayCanWhite.PaintMaterial</c>
 	/// or resolved via <see cref="PrefabMaterialHelper.ResolveStationeersShader"/>), resets inherited maps and
@@ -37,8 +33,7 @@ public static class PrefabSurfaceHelper {
 			return null;
 		}
 
-		SprayCan sprayCan = Prefab.Find<SprayCan>("ItemSprayCanWhite");
-		Material template = sprayCan != null ? sprayCan.PaintMaterial : null;
+		Material template = PrefabShaderIds.FindWhiteSprayCanPaintMaterial();
 		Material mat = template != null
 			? new Material(template)
 			: CreateFromResolvedShader(fallbackOwner);
@@ -51,15 +46,16 @@ public static class PrefabSurfaceHelper {
 		mat.mainTextureOffset = Vector2.zero;
 		mat.mainTextureScale = Vector2.one;
 		mat.color = Color.white;
+		mat.enableInstancing = true;
 		mat.hideFlags = HideFlags.HideAndDontSave;
 
 		PrefabMaterialHelper.ConfigureMatteMaterial(mat, glossiness: glossiness, metallic: 0f, clearMapsAndKeywords: true);
 		mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
 
-		if (normalMap != null && mat.HasProperty(BumpMapId)) {
-			mat.SetTexture(BumpMapId, normalMap);
-			if (mat.HasProperty(BumpScaleId)) {
-				mat.SetFloat(BumpScaleId, bumpScale);
+		if (normalMap != null && mat.HasProperty(PrefabShaderIds.BumpMap)) {
+			mat.SetTexture(PrefabShaderIds.BumpMap, normalMap);
+			if (mat.HasProperty(PrefabShaderIds.BumpScale)) {
+				mat.SetFloat(PrefabShaderIds.BumpScale, bumpScale);
 			}
 			mat.EnableKeyword("_NORMALMAP");
 		}
@@ -201,27 +197,52 @@ public static class PrefabSurfaceHelper {
 		}
 	}
 
-	private static void RemapRendererMaterials(MeshRenderer mr, Dictionary<string, Material> lookup) {
-		if (mr == null || mr.sharedMaterials == null) {
-			return;
+	/// <summary>
+	/// Clones <paramref name="renderer"/>'s <see cref="Renderer.sharedMaterials"/> array, applies
+	/// <paramref name="selector"/> to each slot, and writes back (optionally syncing
+	/// <see cref="ThingRenderer"/> when <paramref name="owner"/> is provided) only if any slot changed.
+	/// </summary>
+	internal static bool ReplaceRendererMaterialSlots(
+		MeshRenderer renderer,
+		Func<Material, int, Material> selector,
+		Thing owner = null
+	) {
+		if (renderer == null || selector == null) {
+			return false;
+		}
+		Material[] shared = renderer.sharedMaterials;
+		if (shared == null || shared.Length == 0) {
+			return false;
 		}
 
-		Material[] mats = mr.sharedMaterials;
+		Material[] updated = new Material[shared.Length];
 		bool changed = false;
-		for (int i = 0; i < mats.Length; i++) {
-			if (mats[i] == null) {
-				continue;
-			}
-			string key = StripBlenderSuffix(mats[i].name);
-			if (lookup.TryGetValue(key, out Material vanillaMat) && mats[i] != vanillaMat) {
-				mats[i] = vanillaMat;
+		for (int i = 0; i < shared.Length; i++) {
+			Material replacement = selector(shared[i], i);
+			updated[i] = replacement;
+			if (replacement != shared[i]) {
 				changed = true;
 			}
 		}
 
 		if (changed) {
-			mr.sharedMaterials = mats;
+			if (owner != null) {
+				PrefabRegistryHelper.ApplySharedMaterials(owner, renderer, updated);
+			} else {
+				renderer.sharedMaterials = updated;
+			}
 		}
+		return changed;
+	}
+
+	private static void RemapRendererMaterials(MeshRenderer mr, Dictionary<string, Material> lookup) {
+		ReplaceRendererMaterialSlots(mr, (mat, _) => {
+			if (mat == null) {
+				return null;
+			}
+			string key = StripBlenderSuffix(mat.name);
+			return lookup.TryGetValue(key, out Material vanillaMat) ? vanillaMat : mat;
+		});
 	}
 
 	private static void ReplaceMatchingOnRenderer(
@@ -230,25 +251,16 @@ public static class PrefabSurfaceHelper {
 		Material replacement,
 		Func<string, bool> namePredicate
 	) {
-		if (mr == null || mr.sharedMaterials == null || mr.sharedMaterials.Length == 0) {
-			return;
-		}
-
-		Material[] mats = mr.sharedMaterials;
-		bool changed = false;
-		for (int i = 0; i < mats.Length; i++) {
-			string cleaned = mats[i] != null && !string.IsNullOrEmpty(mats[i].name)
-				? mats[i].name.Replace(" (Instance)", string.Empty).Trim()
-				: string.Empty;
-			if (namePredicate(cleaned) && mats[i] != replacement) {
-				mats[i] = replacement;
-				changed = true;
-			}
-		}
-
-		if (changed) {
-			PrefabRegistryHelper.ApplySharedMaterials(owner, mr, mats);
-		}
+		ReplaceRendererMaterialSlots(
+			mr,
+			(mat, _) => {
+				string cleaned = mat != null && !string.IsNullOrEmpty(mat.name)
+					? mat.name.Replace(" (Instance)", string.Empty).Trim()
+					: string.Empty;
+				return namePredicate(cleaned) ? replacement : mat;
+			},
+			owner
+		);
 	}
 
 	/// <summary>
@@ -264,4 +276,29 @@ public static class PrefabSurfaceHelper {
 		float tileMeters = 2.0f
 	) =>
 		PrefabWorldUvHelper.ApplyWorldAlignedUvs(filter, renderer, slotPredicate, tileMeters);
+
+	/// <summary>
+	/// Finds <paramref name="childName"/> under <paramref name="root"/> and applies world-aligned
+	/// UVs to submeshes matching <paramref name="slotPredicate"/>, returning the cloned mesh or <c>null</c>.
+	/// </summary>
+	public static Mesh ApplyWorldAlignedUvs(
+		Transform root,
+		string childName,
+		Func<string, bool> slotPredicate,
+		float tileMeters = 2.0f
+	) {
+		if (root == null || string.IsNullOrEmpty(childName)) {
+			return null;
+		}
+		Transform child = PrefabRegistryHelper.FindChildByNames(root, childName);
+		if (child == null) {
+			return null;
+		}
+		return PrefabWorldUvHelper.ApplyWorldAlignedUvs(
+			child.GetComponent<MeshFilter>(),
+			child.GetComponent<MeshRenderer>(),
+			slotPredicate,
+			tileMeters
+		);
+	}
 }

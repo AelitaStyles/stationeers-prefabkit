@@ -68,6 +68,25 @@ public static class PrefabThumbnailRenderer {
 	}
 
 	/// <summary>
+	/// Renders and assigns a 3D thumbnail sprite to <paramref name="prefab"/> using declarative <paramref name="options"/>.
+	/// </summary>
+	public static Sprite AssignRenderedThumbnail(Thing prefab, ThumbnailRenderOptions options) {
+		ThumbnailRenderOptions opts = options ?? new ThumbnailRenderOptions();
+		return AssignRenderedThumbnailCore(
+			prefab,
+			opts.ViewDir,
+			opts.CameraRollDeg,
+			opts.PadRatio,
+			opts.RenderSize,
+			opts.SoftShadows,
+			opts.AmbientLight,
+			opts.FallbackSource,
+			opts.MaterialOverride,
+			opts.KeyLightIntensity
+		);
+	}
+
+	/// <summary>
 	/// Renders and assigns a 3D thumbnail sprite to <paramref name="prefab"/>, tracks it for
 	/// <see cref="SyncAllInputPrefabsThumbnails"/>, and syncs any existing fabricator UI entry.
 	/// </summary>
@@ -181,19 +200,8 @@ public static class PrefabThumbnailRenderer {
 	/// Destroys all tracked thumbnail sprites and textures and clears tracked prefabs on <see cref="Prefab.Clear"/>.
 	/// </summary>
 	public static void Reset() {
-		for (int i = 0; i < _createdSprites.Count; i++) {
-			if (_createdSprites[i] != null) {
-				Object.Destroy(_createdSprites[i]);
-			}
-		}
-		_createdSprites.Clear();
-
-		for (int i = 0; i < _createdTextures.Count; i++) {
-			if (_createdTextures[i] != null) {
-				Object.Destroy(_createdTextures[i]);
-			}
-		}
-		_createdTextures.Clear();
+		PrefabCacheCleanup.DestroyAndClear(_createdSprites);
+		PrefabCacheCleanup.DestroyAndClear(_createdTextures);
 		_trackedPrefabs.Clear();
 	}
 }

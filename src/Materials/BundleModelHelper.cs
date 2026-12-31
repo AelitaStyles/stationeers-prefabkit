@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using Assets.Scripts.Objects;
-using Assets.Scripts.Objects.Items;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -15,8 +14,6 @@ namespace Stationeers.PrefabKit;
 /// </summary>
 internal static class BundleShaderHelper {
 	private const string ErrorShaderName = "Hidden/InternalErrorShader";
-	private static readonly int MetallicId = Shader.PropertyToID("_Metallic");
-	private static readonly int GlossinessId = Shader.PropertyToID("_Glossiness");
 
 	internal static Shader ResolveStationeersShader(Thing vanillaTemplate) {
 		if (vanillaTemplate != null) {
@@ -26,8 +23,7 @@ internal static class BundleShaderHelper {
 			}
 		}
 
-		SprayCan sprayCan = Prefab.Find<SprayCan>("ItemSprayCanWhite");
-		Material paintMat = sprayCan != null ? sprayCan.PaintMaterial : null;
+		Material paintMat = PrefabShaderIds.FindWhiteSprayCanPaintMaterial();
 		Shader sprayCanShader = paintMat != null ? paintMat.shader : null;
 		return IsValidShader(sprayCanShader) ? sprayCanShader : Shader.Find("Standard");
 	}
@@ -108,11 +104,13 @@ internal static class BundleShaderHelper {
 			}
 		}
 
-		if (metallic.HasValue && mat.HasProperty(MetallicId)) {
-			mat.SetFloat(MetallicId, metallic.Value);
+		mat.enableInstancing = true;
+
+		if (metallic.HasValue && mat.HasProperty(PrefabShaderIds.Metallic)) {
+			mat.SetFloat(PrefabShaderIds.Metallic, metallic.Value);
 		}
-		if (glossiness.HasValue && mat.HasProperty(GlossinessId)) {
-			mat.SetFloat(GlossinessId, glossiness.Value);
+		if (glossiness.HasValue && mat.HasProperty(PrefabShaderIds.Glossiness)) {
+			mat.SetFloat(PrefabShaderIds.Glossiness, glossiness.Value);
 		}
 	}
 
@@ -286,7 +284,10 @@ internal static class BundleModelHelper {
 			}
 		}
 
-		Material clone = new(src);
+		Material clone = new(src) {
+			enableInstancing = true,
+			hideFlags = HideFlags.HideAndDontSave
+		};
 		if (trackForReset) {
 			TrackedMaterials.Add(clone);
 		}
@@ -332,29 +333,8 @@ internal static class BundleModelHelper {
 		return Mathf.Abs(c.r - c.g) < 0.02f && Mathf.Abs(c.g - c.b) < 0.02f && c.r >= 0.75f;
 	}
 
-	private static Bounds ComputeLocalBounds(Transform root, MeshFilter mf) {
-		Bounds meshBounds = mf.sharedMesh.bounds;
-		Vector3 min = meshBounds.min;
-		Vector3 max = meshBounds.max;
-		Matrix4x4 toRoot = root.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+	private static Bounds ComputeLocalBounds(Transform root, MeshFilter mf) =>
+		PrefabRegistryHelper.TransformBounds(mf.transform, root, mf.sharedMesh.bounds);
 
-		Bounds result = new(toRoot.MultiplyPoint3x4(min), Vector3.zero);
-		result.Encapsulate(toRoot.MultiplyPoint3x4(new Vector3(min.x, min.y, max.z)));
-		result.Encapsulate(toRoot.MultiplyPoint3x4(new Vector3(min.x, max.y, min.z)));
-		result.Encapsulate(toRoot.MultiplyPoint3x4(new Vector3(min.x, max.y, max.z)));
-		result.Encapsulate(toRoot.MultiplyPoint3x4(new Vector3(max.x, min.y, min.z)));
-		result.Encapsulate(toRoot.MultiplyPoint3x4(new Vector3(max.x, min.y, max.z)));
-		result.Encapsulate(toRoot.MultiplyPoint3x4(new Vector3(max.x, max.y, min.z)));
-		result.Encapsulate(toRoot.MultiplyPoint3x4(max));
-		return result;
-	}
-
-	internal static void Reset() {
-		for (int i = 0; i < TrackedMaterials.Count; i++) {
-			if (TrackedMaterials[i] != null) {
-				Object.Destroy(TrackedMaterials[i]);
-			}
-		}
-		TrackedMaterials.Clear();
-	}
+	internal static void Reset() => PrefabCacheCleanup.DestroyAndClear(TrackedMaterials);
 }

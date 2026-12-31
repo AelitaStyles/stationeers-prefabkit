@@ -4,11 +4,29 @@
 		Compiles directly into the consuming mod's assembly with zero extra Workshop dependencies
 		and zero BepInEx assembly-version collisions.
 
+		Optional MSBuild gates (set before importing this file):
+			<StationeersPrefabKitLogicUnits>true</StationeersPrefabKitLogicUnits> (default: false)
+			<StationeersPrefabKitAssets>false</StationeersPrefabKitAssets>        (default: true)
+
 		Usage in your mod's .csproj:
 			<Import Project="../stationeers-prefabkit/StationeersPrefabKit.props" />
 	-->
+	<PropertyGroup>
+		<StationeersPrefabKitLogicUnits Condition="'$(StationeersPrefabKitLogicUnits)' == ''">false</StationeersPrefabKitLogicUnits>
+		<StationeersPrefabKitAssets Condition="'$(StationeersPrefabKitAssets)' == ''">true</StationeersPrefabKitAssets>
+	</PropertyGroup>
 	<ItemGroup>
-		<Compile Include="$(MSBuildThisFileDirectory)src/**/*.cs" LinkBase="StationeersPrefabKit" />
-		<EmbeddedResource Include="$(MSBuildThisFileDirectory)Assets/*.bin.gz" LogicalName="Stationeers.PrefabKit.Assets.%(Filename)%(Extension)" />
+		<Compile Include="$(MSBuildThisFileDirectory)src/**/*.cs"
+		         Exclude="$(MSBuildThisFileDirectory)src/LogicUnits/**/*.cs;$(MSBuildThisFileDirectory)src/Assets/**/*.cs"
+		         LinkBase="StationeersPrefabKit" />
+		<Compile Include="$(MSBuildThisFileDirectory)src/LogicUnits/**/*.cs"
+		         Condition="'$(StationeersPrefabKitLogicUnits)' == 'true'"
+		         LinkBase="StationeersPrefabKit/LogicUnits" />
+		<Compile Include="$(MSBuildThisFileDirectory)src/Assets/**/*.cs"
+		         Condition="'$(StationeersPrefabKitAssets)' == 'true'"
+		         LinkBase="StationeersPrefabKit/Assets" />
+		<EmbeddedResource Include="$(MSBuildThisFileDirectory)Assets/LogicChipParts.bin.gz"
+		                  Condition="'$(StationeersPrefabKitLogicUnits)' == 'true'"
+		                  LogicalName="Stationeers.PrefabKit.Assets.%(Filename)%(Extension)" />
 	</ItemGroup>
 </Project>

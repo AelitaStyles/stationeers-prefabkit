@@ -83,6 +83,8 @@ public sealed class LogicUnitSpec {
 /// replacing its top silkscreen with native 3D vector block-font geometry, and mounting screw terminals.
 /// </summary>
 public static class LogicUnitPrefabBuilder {
+	static LogicUnitPrefabBuilder() => PrefabResetRegistry.Register(Reset);
+
 	/// <summary>
 	/// Clones a vanilla logic unit housing, swaps to <typeparamref name="TTarget"/>, mounts all declared
 	/// screw terminals and 3D vector faceplate lettering, registers the prefab, and renders its 3D thumbnail.
@@ -286,6 +288,13 @@ internal static class LogicUnitScrewMount {
 			or InteractableType.Button8
 			or InteractableType.Button9
 			or InteractableType.Button10
+			or InteractableType.Button11
+			or InteractableType.Button12
+			or InteractableType.Button13
+			or InteractableType.Button14
+			or InteractableType.Button15
+			or InteractableType.Button16
+			or InteractableType.Button17
 			or InteractableType.Mode;
 	}
 

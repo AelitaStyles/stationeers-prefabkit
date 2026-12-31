@@ -16,16 +16,7 @@ namespace Stationeers.PrefabKit;
 /// lists, wiring <see cref="SmallGrid"/> connections, and replacing blueprint meshes.
 /// </summary>
 internal static class PrefabStructureHelper {
-	private static readonly List<GameObject> DetachedBlueprints = new();
-
-	internal static void Reset() {
-		for (int i = 0; i < DetachedBlueprints.Count; i++) {
-			if (DetachedBlueprints[i] != null) {
-				Object.Destroy(DetachedBlueprints[i]);
-			}
-		}
-		DetachedBlueprints.Clear();
-	}
+	internal static void Reset() => DormantCloneHelper.Reset();
 	internal static void StripMeshComponents(
 		GameObject root,
 		Func<Transform, bool> exclude,
@@ -58,6 +49,82 @@ internal static class PrefabStructureHelper {
 		for (int i = 0; i < staleTriggers.Count; i++) {
 			if (staleTriggers[i] != null) {
 				Object.DestroyImmediate(staleTriggers[i]);
+			}
+		}
+	}
+
+	internal static void StripInheritedAnimators(Thing prefab) {
+		if (prefab == null) return;
+		StripComponents<Animator>(prefab.gameObject);
+		prefab.BaseAnimator = null;
+	}
+
+	internal static void CollapseToSingleBuildState(Structure structure, bool canManufacture, bool blockAir) {
+		if (structure?.BuildStates == null || structure.BuildStates.Count == 0) {
+			return;
+		}
+		while (structure.BuildStates.Count > 1) {
+			structure.BuildStates.RemoveAt(structure.BuildStates.Count - 1);
+		}
+		BuildState state = structure.BuildStates[0];
+		if (state != null) {
+			state.CanManufacture = canManufacture;
+			state.BlockAir = blockAir;
+		}
+	}
+
+	internal static Interactable EnsureStateInteractable(
+		Thing prefab,
+		InteractableType action,
+		string name,
+		int defaultState,
+		bool canKeyInteract
+	) {
+		if (prefab == null) return null;
+		prefab.Interactables ??= new List<Interactable>();
+		for (int i = 0; i < prefab.Interactables.Count; i++) {
+			Interactable existing = prefab.Interactables[i];
+			if (existing != null && existing.Action == action) {
+				existing.Parent = prefab;
+				existing.State = defaultState;
+				existing.CanKeyInteract = canKeyInteract;
+				existing.JoinInProgressSync = true;
+				return existing;
+			}
+		}
+		Interactable created = new() {
+			Parent = prefab,
+			Action = action,
+			StringKey = name,
+			StringHash = Animator.StringToHash(name),
+			State = defaultState,
+			CanKeyInteract = canKeyInteract,
+			JoinInProgressSync = true
+		};
+		prefab.Interactables.Add(created);
+		return created;
+	}
+
+	internal static void ReindexInteractables(Thing prefab, bool includeAudioEvents = false) {
+		if (prefab?.Interactables == null) return;
+		for (int i = 0; i < prefab.Interactables.Count; i++) {
+			Interactable inter = prefab.Interactables[i];
+			if (inter != null) {
+				inter.Parent = prefab;
+				if (includeAudioEvents) {
+					RebindAudioEventList(inter.AssociatedAudioEvents, prefab);
+				}
+			}
+		}
+	}
+
+	internal static void RebindAudioEventList(List<Assets.Scripts.Sound.GameAudioEvent> events, Thing target) {
+		if (events == null) {
+			return;
+		}
+		for (int i = 0; i < events.Count; i++) {
+			if (events[i] != null) {
+				events[i].Parent = target;
 			}
 		}
 	}
@@ -134,6 +201,16 @@ internal static class PrefabStructureHelper {
 
 	internal static void RebuildThingRenderers(Thing thing, MeshRenderer[] renderers) {
 		if (thing == null) return;
+
+		// Vanilla Stationeers prefabs leave Thing.Renderers empty because Thing.Awake() appends a
+		// ThingRenderer for every child MeshRenderer without clearing first. Populating Renderers on
+		// a dormant prefab causes every spawned instance to carry duplicate entries and forces hidden
+		// BuildState 0 meshes back on during OnStartRender().
+		if (!thing.gameObject.activeInHierarchy) {
+			thing.Renderers = new List<ThingRenderer>();
+			return;
+		}
+
 		int count = renderers?.Length ?? 0;
 		thing.Renderers = new List<ThingRenderer>(count);
 		if (renderers != null) {
@@ -204,40 +281,8 @@ internal static class PrefabStructureHelper {
 		}
 	}
 
-	internal static void ReplaceBlueprintMesh(Thing target, Thing source, GameObject modelRoot) {
-		if (PrefabRegistryHelper.IsHeadless || target == null || source == null || source.Blueprint == null) return;
-
-		MeshFilter sourceFilter = modelRoot != null
-			? modelRoot.GetComponentInChildren<MeshFilter>(true)
-			: target.GetComponentInChildren<MeshFilter>(true);
-		Mesh bodyMesh = sourceFilter != null ? sourceFilter.sharedMesh : null;
-		if (bodyMesh == null) return;
-
-		GameObject tempRoot = new($"{target.PrefabName}_BlueprintTempRoot");
-		tempRoot.SetActive(false);
-		try {
-			GameObject bp = Object.Instantiate(source.Blueprint, tempRoot.transform);
-			bp.name = $"{target.PrefabName}_Blueprint";
-			bp.SetActive(source.Blueprint.activeSelf);
-
-			MeshFilter filter = bp.GetComponentInChildren<MeshFilter>(true);
-			if (filter != null) {
-				filter.sharedMesh = bodyMesh;
-			}
-
-			if (Prefab.PrefabsGameObject != null) {
-				bp.transform.SetParent(Prefab.PrefabsGameObject.transform, false);
-			} else {
-				bp.transform.SetParent(null, false);
-				Object.DontDestroyOnLoad(bp);
-				DetachedBlueprints.Add(bp);
-			}
-
-			target.Blueprint = bp;
-		} finally {
-			Object.DestroyImmediate(tempRoot);
-		}
-	}
+	internal static void ReplaceBlueprintMesh(Thing target, Thing source, GameObject modelRoot) =>
+		DormantCloneHelper.ReplaceBlueprintMesh(target, source, modelRoot);
 }
 
 /// <summary>

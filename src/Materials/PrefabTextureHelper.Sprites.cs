@@ -21,6 +21,58 @@ public static partial class PrefabTextureHelper {
 		bool tightCrop = false,
 		byte alphaThreshold = 12,
 		FilterMode filterMode = FilterMode.Bilinear
+	) => PrefabSpriteLoader.LoadPngSprite(imageBytes, spriteName, pixelsPerUnit, tightCrop, alphaThreshold, filterMode);
+
+	/// <summary>
+	/// Decodes a white-on-transparent monochrome icon PNG into a trilinear mipmapped <see cref="Sprite"/>
+	/// with anisotropic filtering and gently boosted mip alpha so thin glyphs stay legible when downscaled
+	/// on small WorldSpace LCDs. Optionally crops to the non-transparent pixel bounds expanded by
+	/// <paramref name="padPixels"/>. Caller owns the returned sprite and its backing texture.
+	/// </summary>
+	public static Sprite LoadMonochromeIconSprite(
+		byte[] imageBytes,
+		string spriteName = null,
+		float pixelsPerUnit = 100f,
+		bool tightCrop = false,
+		int padPixels = 3,
+		byte alphaThreshold = 16
+	) => PrefabSpriteLoader.LoadMonochromeIconSprite(imageBytes, spriteName, pixelsPerUnit, tightCrop, padPixels, alphaThreshold);
+
+	/// <summary>
+	/// Loads a PNG/JPEG file from disk into a <see cref="Sprite"/>. Caller owns the returned sprite
+	/// and its backing texture. Returns <c>null</c> on headless servers, missing files, or decode failure.
+	/// </summary>
+	public static Sprite LoadPngSpriteFromFile(
+		string filePath,
+		string spriteName = null,
+		float pixelsPerUnit = 100f,
+		bool tightCrop = false,
+		byte alphaThreshold = 12,
+		FilterMode filterMode = FilterMode.Bilinear
+	) => PrefabSpriteLoader.LoadPngSpriteFromFile(filePath, spriteName, pixelsPerUnit, tightCrop, alphaThreshold, filterMode);
+
+	/// <summary>
+	/// Scans <paramref name="tex"/> for the bounding pixel coordinates whose alpha exceeds
+	/// <paramref name="alphaThreshold"/>, returning <c>false</c> when all pixels are transparent.
+	/// </summary>
+	internal static bool TryFindAlphaBounds(
+		Texture2D tex,
+		byte alphaThreshold,
+		out int minX,
+		out int minY,
+		out int maxX,
+		out int maxY
+	) => PrefabSpriteLoader.TryFindAlphaBounds(tex, alphaThreshold, out minX, out minY, out maxX, out maxY);
+}
+
+internal static class PrefabSpriteLoader {
+	internal static Sprite LoadPngSprite(
+		byte[] imageBytes,
+		string spriteName,
+		float pixelsPerUnit,
+		bool tightCrop,
+		byte alphaThreshold,
+		FilterMode filterMode
 	) {
 		if (PrefabRegistryHelper.IsHeadless || imageBytes == null || imageBytes.Length == 0) {
 			return null;
@@ -52,15 +104,13 @@ public static partial class PrefabTextureHelper {
 		return sprite;
 	}
 
-	/// <summary>
-	/// Decodes a white-on-transparent monochrome icon PNG into a trilinear mipmapped <see cref="Sprite"/>
-	/// with gently boosted mip alpha so thin glyphs stay legible when downscaled on small WorldSpace LCDs.
-	/// Caller owns the returned sprite and its backing texture. Returns <c>null</c> on headless servers or invalid data.
-	/// </summary>
-	public static Sprite LoadMonochromeIconSprite(
+	internal static Sprite LoadMonochromeIconSprite(
 		byte[] imageBytes,
-		string spriteName = null,
-		float pixelsPerUnit = 100f
+		string spriteName,
+		float pixelsPerUnit,
+		bool tightCrop,
+		int padPixels,
+		byte alphaThreshold
 	) {
 		if (PrefabRegistryHelper.IsHeadless || imageBytes == null || imageBytes.Length == 0) {
 			return null;
@@ -80,6 +130,10 @@ public static partial class PrefabTextureHelper {
 			return null;
 		}
 
+		Rect rect = tightCrop
+			? ComputeTightAlphaRect(tex, alphaThreshold, padPixels)
+			: new Rect(0f, 0f, tex.width, tex.height);
+
 		int mipCount = tex.mipmapCount;
 		for (int m = 1; m < mipCount; m++) {
 			Color32[] mip = tex.GetPixels32(m);
@@ -92,24 +146,21 @@ public static partial class PrefabTextureHelper {
 		}
 		tex.Apply(updateMipmaps: false, makeNoLongerReadable: true);
 
-		Sprite sprite = Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(0.5f, 0.5f), pixelsPerUnit);
+		float ppu = pixelsPerUnit > 0f ? pixelsPerUnit : Mathf.Max(rect.width, rect.height);
+		Sprite sprite = Sprite.Create(tex, rect, new Vector2(0.5f, 0.5f), ppu);
 		if (!string.IsNullOrEmpty(spriteName)) {
 			sprite.name = spriteName;
 		}
 		return sprite;
 	}
 
-	/// <summary>
-	/// Loads a PNG/JPEG file from disk into a <see cref="Sprite"/>. Caller owns the returned sprite
-	/// and its backing texture. Returns <c>null</c> on headless servers, missing files, or decode failure.
-	/// </summary>
-	public static Sprite LoadPngSpriteFromFile(
+	internal static Sprite LoadPngSpriteFromFile(
 		string filePath,
-		string spriteName = null,
-		float pixelsPerUnit = 100f,
-		bool tightCrop = false,
-		byte alphaThreshold = 12,
-		FilterMode filterMode = FilterMode.Bilinear
+		string spriteName,
+		float pixelsPerUnit,
+		bool tightCrop,
+		byte alphaThreshold,
+		FilterMode filterMode
 	) {
 		if (PrefabRegistryHelper.IsHeadless || string.IsNullOrEmpty(filePath) || !File.Exists(filePath)) {
 			return null;
@@ -129,18 +180,19 @@ public static partial class PrefabTextureHelper {
 		}
 	}
 
-	/// <summary>Finds the tightest pixel rectangle containing pixels above <paramref name="alphaThreshold"/>.</summary>
-	private static Rect ComputeTightAlphaRect(Texture2D tex, byte alphaThreshold) {
+	private static Rect ComputeTightAlphaRect(Texture2D tex, byte alphaThreshold, int padPixels = 0) {
 		if (!TryFindAlphaBounds(tex, alphaThreshold, out int minX, out int minY, out int maxX, out int maxY)) {
 			return new Rect(0f, 0f, tex.width, tex.height);
+		}
+		if (padPixels > 0) {
+			minX = Mathf.Max(0, minX - padPixels);
+			minY = Mathf.Max(0, minY - padPixels);
+			maxX = Mathf.Min(tex.width - 1, maxX + padPixels);
+			maxY = Mathf.Min(tex.height - 1, maxY + padPixels);
 		}
 		return new Rect(minX, minY, maxX - minX + 1, maxY - minY + 1);
 	}
 
-	/// <summary>
-	/// Scans <paramref name="tex"/> for the bounding pixel coordinates whose alpha exceeds
-	/// <paramref name="alphaThreshold"/>, returning <c>false</c> when all pixels are transparent.
-	/// </summary>
 	internal static bool TryFindAlphaBounds(
 		Texture2D tex,
 		byte alphaThreshold,

@@ -147,6 +147,7 @@ internal static class GlbUnityBuilder {
 
 		EnsureMeshNormalsAndTangents(mesh, src, vertCount);
 		mesh.RecalculateBounds();
+		mesh.Optimize();
 		return mesh;
 	}
 
@@ -248,15 +249,11 @@ internal static class GlbUnityBuilder {
 /// Builds Unity <see cref="Texture2D"/> and <see cref="Material"/> instances from parsed <see cref="GlbSceneData"/>.
 /// </summary>
 internal static class GlbUnityMaterialBuilder {
-	private static readonly int MetallicId = Shader.PropertyToID("_Metallic");
-	private static readonly int GlossinessId = Shader.PropertyToID("_Glossiness");
-
 	/// <summary>Builds Unity <see cref="Material"/> instances and embedded textures for all materials in <paramref name="scene"/>.</summary>
 	public static Material[] BuildMaterials(GlbSceneData scene, string rootName, List<Object> trackedObjects) {
 		Texture2D[] textures = BuildTextures(scene, rootName, trackedObjects);
 		Material[] materials = new Material[scene.Materials.Count];
-		Shader standardShader = Shader.Find("Standard");
-		Shader baseShader = standardShader != null ? standardShader : Shader.Find("Sprites/Default");
+		Shader baseShader = PrefabShaderIds.FindStandardShaderFallback();
 		if (baseShader == null) {
 			return materials;
 		}
@@ -269,25 +266,33 @@ internal static class GlbUnityMaterialBuilder {
 		return materials;
 	}
 
+	/// <summary>Decodes PNG/JPEG bytes into a Unity <see cref="Texture2D"/> with optional mipmaps, DXT compression, and non-readable upload.</summary>
+	internal static Texture2D DecodePngTexture(byte[] bytes, string name, bool mipChain, bool readable, bool linear) {
+		if (bytes == null || bytes.Length == 0) {
+			return null;
+		}
+		Texture2D tex = new(2, 2, TextureFormat.RGBA32, mipChain, linear) {
+			name = name ?? string.Empty,
+			hideFlags = HideFlags.HideAndDontSave
+		};
+		if (!ImageConversion.LoadImage(tex, bytes, markNonReadable: false)) {
+			Object.Destroy(tex);
+			return null;
+		}
+		if (!readable && (tex.width & 3) == 0 && (tex.height & 3) == 0) {
+			tex.Compress(highQuality: true);
+		}
+		tex.Apply(updateMipmaps: mipChain, makeNoLongerReadable: !readable);
+		return tex;
+	}
+
 	private static Texture2D[] BuildTextures(GlbSceneData scene, string rootName, List<Object> trackedObjects) {
 		Texture2D[] textures = new Texture2D[scene.Images.Count];
 		for (int i = 0; i < scene.Images.Count; i++) {
-			byte[] imgBytes = scene.Images[i];
-			if (imgBytes == null || imgBytes.Length == 0) continue;
-
-			Texture2D tex = new(2, 2, TextureFormat.RGBA32, mipChain: true) {
-				name = $"{rootName}_Tex_{i}",
-				hideFlags = HideFlags.HideAndDontSave
-			};
-			if (ImageConversion.LoadImage(tex, imgBytes, markNonReadable: false)) {
-				if ((tex.width & 3) == 0 && (tex.height & 3) == 0) {
-					tex.Compress(highQuality: true);
-				}
-				tex.Apply(updateMipmaps: true, makeNoLongerReadable: true);
+			Texture2D tex = DecodePngTexture(scene.Images[i], $"{rootName}_Tex_{i}", mipChain: true, readable: false, linear: false);
+			if (tex != null) {
 				textures[i] = tex;
 				trackedObjects?.Add(tex);
-			} else {
-				Object.Destroy(tex);
 			}
 		}
 		return textures;
@@ -297,13 +302,14 @@ internal static class GlbUnityMaterialBuilder {
 		Material mat = new(baseShader) {
 			name = string.IsNullOrEmpty(src.Name) ? $"Material_{index}" : src.Name,
 			hideFlags = HideFlags.HideAndDontSave,
-			color = new Color(src.BaseColor.X, src.BaseColor.Y, src.BaseColor.Z, src.BaseColor.W)
+			color = new Color(src.BaseColor.X, src.BaseColor.Y, src.BaseColor.Z, src.BaseColor.W),
+			enableInstancing = true
 		};
-		if (mat.HasProperty(MetallicId)) {
-			mat.SetFloat(MetallicId, src.Metallic);
+		if (mat.HasProperty(PrefabShaderIds.Metallic)) {
+			mat.SetFloat(PrefabShaderIds.Metallic, src.Metallic);
 		}
-		if (mat.HasProperty(GlossinessId)) {
-			mat.SetFloat(GlossinessId, Mathf.Clamp01(1f - src.Roughness));
+		if (mat.HasProperty(PrefabShaderIds.Glossiness)) {
+			mat.SetFloat(PrefabShaderIds.Glossiness, Mathf.Clamp01(1f - src.Roughness));
 		}
 		if (src.BaseColorImageIndex >= 0 && src.BaseColorImageIndex < textures.Length && textures[src.BaseColorImageIndex] != null) {
 			mat.mainTexture = textures[src.BaseColorImageIndex];

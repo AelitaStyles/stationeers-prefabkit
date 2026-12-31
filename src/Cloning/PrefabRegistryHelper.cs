@@ -29,6 +29,14 @@ public static class PrefabRegistryHelper {
 		PrefabRegistrationCore.CloneKit(source, prefabName, displayName);
 
 	/// <summary>
+	/// Registers a cloned non-craftable <see cref="DynamicThing"/> with <see cref="Prefab"/>,
+	/// <see cref="WorldManager.SourcePrefabs"/>, <see cref="DynamicThing.DynamicThingPrefabs"/> (sorted),
+	/// and <see cref="Assets.Scripts.Objects.Items.Cartridge.AllCartridgePrefabs"/> when applicable.
+	/// </summary>
+	public static void RegisterDynamicThing(DynamicThing prefab) =>
+		PrefabRegistrationCore.RegisterDynamicThing(prefab);
+
+	/// <summary>
 	/// Registers a cloned <see cref="DynamicThing"/> with <see cref="Prefab"/>, <see cref="WorldManager.SourcePrefabs"/>,
 	/// <see cref="DynamicThing.DynamicThingPrefabs"/> (sorted), and <see cref="InputPrefabs"/>.
 	/// </summary>
@@ -88,6 +96,39 @@ public static class PrefabRegistryHelper {
 	/// </summary>
 	public static void StripVanillaVisualsAndTriggers(Thing prefab) =>
 		PrefabStructureHelper.StripVanillaVisualsAndTriggers(prefab);
+
+	/// <summary>
+	/// Destroys all inherited <see cref="Animator"/> components on <paramref name="prefab"/> and clears
+	/// <see cref="Thing.BaseAnimator"/> so cloned vanilla tools/structures do not fight procedural motion.
+	/// </summary>
+	public static void StripInheritedAnimators(Thing prefab) =>
+		PrefabStructureHelper.StripInheritedAnimators(prefab);
+
+	/// <summary>
+	/// Collapses a cloned multi-stage <see cref="Structure"/> down to a single completed build state.
+	/// </summary>
+	public static void CollapseToSingleBuildState(Structure structure, bool canManufacture = true, bool blockAir = false) =>
+		PrefabStructureHelper.CollapseToSingleBuildState(structure, canManufacture, blockAir);
+
+	/// <summary>
+	/// Updates an existing <see cref="Interactable"/> matching <paramref name="action"/> or appends a
+	/// new join-synced entry on <paramref name="prefab"/>.
+	/// </summary>
+	public static Interactable EnsureStateInteractable(
+		Thing prefab,
+		InteractableType action,
+		string name,
+		int defaultState = 0,
+		bool canKeyInteract = false
+	) =>
+		PrefabStructureHelper.EnsureStateInteractable(prefab, action, name, defaultState, canKeyInteract);
+
+	/// <summary>
+	/// Rebinds <see cref="Interactable.Parent"/> on every entry in <paramref name="prefab"/>'s
+	/// <see cref="Thing.Interactables"/> list after a component swap.
+	/// </summary>
+	public static void ReindexInteractables(Thing prefab) =>
+		PrefabStructureHelper.ReindexInteractables(prefab);
 
 	/// <summary>
 	/// Clears vanilla <see cref="Structure"/> build-state batch draw data and state meshes so custom renderers are

@@ -8,17 +8,25 @@ using Object = UnityEngine.Object;
 namespace Stationeers.PrefabKit;
 
 /// <summary>
-/// Destruction helpers for mod-owned texture and sprite caches cleared on <c>Prefab.Clear</c> or shutdown.
+/// Destruction helpers for mod-owned Unity asset caches cleared on <c>Prefab.Clear</c> or shutdown.
 /// </summary>
 public static class PrefabCacheCleanup {
+	/// <summary>Destroys <paramref name="asset"/> if non-null and clears the reference.</summary>
+	public static void DestroyAndNull<T>(ref T asset) where T : Object {
+		if (asset != null) {
+			Object.Destroy(asset);
+			asset = null;
+		}
+	}
+
 	/// <summary>
-	/// Destroys all non-null <see cref="Texture2D"/> values in <paramref name="cache"/> and clears the dictionary.
+	/// Destroys all non-null <typeparamref name="TValue"/> entries in <paramref name="cache"/> and clears the dictionary.
 	/// </summary>
-	public static void DestroyAndClear<TKey>(Dictionary<TKey, Texture2D> cache) {
+	public static void DestroyAndClear<TKey, TValue>(Dictionary<TKey, TValue> cache) where TValue : Object {
 		if (cache == null) return;
-		foreach (Texture2D tex in cache.Values) {
-			if (tex == null) continue;
-			Object.Destroy(tex);
+		foreach (TValue asset in cache.Values) {
+			if (asset == null) continue;
+			Object.Destroy(asset);
 		}
 		cache.Clear();
 	}
@@ -40,14 +48,14 @@ public static class PrefabCacheCleanup {
 	}
 
 	/// <summary>
-	/// Destroys all non-null <see cref="Texture2D"/> items in <paramref name="textures"/> and clears the collection.
+	/// Destroys all non-null <typeparamref name="T"/> assets in <paramref name="items"/> and clears the collection.
 	/// </summary>
-	public static void DestroyAndClear(ICollection<Texture2D> textures) {
-		if (textures == null) return;
-		foreach (Texture2D tex in textures) {
-			if (tex == null) continue;
-			Object.Destroy(tex);
+	public static void DestroyAndClear<T>(ICollection<T> items) where T : Object {
+		if (items == null) return;
+		foreach (T item in items) {
+			if (item == null) continue;
+			Object.Destroy(item);
 		}
-		textures.Clear();
+		items.Clear();
 	}
 }

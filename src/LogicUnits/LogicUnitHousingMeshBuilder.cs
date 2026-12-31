@@ -35,23 +35,12 @@ internal sealed class LogicChipPartsBundle {
 /// </summary>
 internal static class LogicUnitHousingMeshBuilder {
 	private const string ResourceName = "Stationeers.PrefabKit.Assets.LogicChipParts.bin.gz";
-	private const float SilkscreenZ = 0.09631f;
-	private const float MaxTitleCellSize = 0.0084f;
-	private const float DefaultLabelCellSize = 0.0035f;
-	private static readonly Vector2 SilkscreenUv = new(0.688f, 0.445f);
 
 	private static LogicChipPartsBundle _cachedParts;
 	private static readonly List<Mesh> OwnedMeshes = new();
 
 	/// <summary>Destroys generated faceplate meshes on <c>Prefab.Clear</c> or shutdown.</summary>
-	internal static void Reset() {
-		for (int i = 0; i < OwnedMeshes.Count; i++) {
-			if (OwnedMeshes[i] != null) {
-				Object.Destroy(OwnedMeshes[i]);
-			}
-		}
-		OwnedMeshes.Clear();
-	}
+	internal static void Reset() => PrefabCacheCleanup.DestroyAndClear(OwnedMeshes);
 
 	/// <summary>Returns the cached CPU-readable logic chip parts bundle (loading from embedded resources on first access).</summary>
 	internal static LogicChipPartsBundle GetOrLoadParts() {
@@ -104,11 +93,7 @@ internal static class LogicUnitHousingMeshBuilder {
 			return null;
 		}
 
-		List<Vector3> silkVerts = new(512);
-		AppendTitleTriangles(silkVerts, spec, screwPositions);
-		AppendScrewLabelTriangles(silkVerts, spec, screwPositions);
-
-		Mesh built = CombineMesh(baseData, silkVerts, spec.PrefabName);
+		Mesh built = LogicUnitSilkscreenBuilder.BuildHousingMesh(baseData, spec, screwPositions);
 		OwnedMeshes.Add(built);
 		mf.sharedMesh = built;
 		return built;
@@ -175,6 +160,20 @@ internal static class LogicUnitHousingMeshBuilder {
 			data.Sub1Triangles[i] = reader.ReadUInt16();
 		}
 		return data;
+	}
+}
+
+internal static class LogicUnitSilkscreenBuilder {
+	private const float SilkscreenZ = 0.09631f;
+	private const float MaxTitleCellSize = 0.0084f;
+	private const float DefaultLabelCellSize = 0.0035f;
+	private static readonly Vector2 SilkscreenUv = new(0.688f, 0.445f);
+
+	internal static Mesh BuildHousingMesh(LogicPartMeshData baseData, LogicUnitSpec spec, Vector2[] screwPositions) {
+		List<Vector3> silkVerts = new(512);
+		AppendTitleTriangles(silkVerts, spec, screwPositions);
+		AppendScrewLabelTriangles(silkVerts, spec, screwPositions);
+		return CombineMesh(baseData, silkVerts, spec.PrefabName);
 	}
 
 	private static void AppendTitleTriangles(List<Vector3> dest, LogicUnitSpec spec, Vector2[] screwPositions) {
@@ -266,7 +265,8 @@ internal static class LogicUnitHousingMeshBuilder {
 		}
 
 		Mesh mesh = new() {
-			name = $"{prefabName}_HousingMesh"
+			name = $"{prefabName}_HousingMesh",
+			hideFlags = HideFlags.HideAndDontSave
 		};
 		mesh.vertices = positions;
 		mesh.normals = normals;

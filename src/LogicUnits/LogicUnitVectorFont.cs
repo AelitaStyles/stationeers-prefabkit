@@ -12,7 +12,7 @@ namespace Stationeers.PrefabKit;
 /// (matching vanilla <c>StructureLogicCompare</c>, <c>StructureLogicReader</c>, and <c>StructureLogicSelect</c>
 /// silkscreen polygons).
 /// </summary>
-public static class LogicUnitVectorFont {
+internal static class LogicUnitVectorFont {
 	/// <summary>Standard glyph height in grid units.</summary>
 	public const float GlyphHeightUnits = 5f;
 

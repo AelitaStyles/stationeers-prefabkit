@@ -24,13 +24,6 @@ public enum StandardBlendMode {
 /// Shared material, shader-rebinding, and CPU pixel-remapping helpers for custom prefabs and imported models.
 /// </summary>
 public static class PrefabMaterialHelper {
-	private static readonly int MetallicId = Shader.PropertyToID("_Metallic");
-	private static readonly int GlossinessId = Shader.PropertyToID("_Glossiness");
-	private static readonly int GlossMapScaleId = Shader.PropertyToID("_GlossMapScale");
-	private static readonly int BumpMapId = Shader.PropertyToID("_BumpMap");
-	private static readonly int MetallicGlossMapId = Shader.PropertyToID("_MetallicGlossMap");
-	private static readonly int SpecGlossMapId = Shader.PropertyToID("_SpecGlossMap");
-	private static readonly int OcclusionMapId = Shader.PropertyToID("_OcclusionMap");
 	private static Material _darkGlassMaterial;
 
 	/// <summary>
@@ -53,8 +46,8 @@ public static class PrefabMaterialHelper {
 			hideFlags = HideFlags.HideAndDontSave,
 			color = new Color(0.035f, 0.040f, 0.050f, 1f)
 		};
-		_darkGlassMaterial.SetFloat(MetallicId, 0.15f);
-		_darkGlassMaterial.SetFloat(GlossinessId, 0.72f);
+		_darkGlassMaterial.SetFloat(PrefabShaderIds.Metallic, 0.15f);
+		_darkGlassMaterial.SetFloat(PrefabShaderIds.Glossiness, 0.72f);
 		return _darkGlassMaterial;
 	}
 
@@ -142,6 +135,30 @@ public static class PrefabMaterialHelper {
 		);
 
 	/// <summary>
+	/// Creates a glossy translucent emissive <c>Standard</c> glass material (premultiplied alpha with
+	/// depth write and <c>_EMISSION</c> enabled) suitable for indicator lenses and beacon housings.
+	/// Returns <c>null</c> on headless servers or if no shader is available.
+	/// </summary>
+	public static Material CreateEmissiveGlassMaterial(
+		string name,
+		Color tint,
+		float albedoScale = 0.36f,
+		float alpha = 0.78f,
+		float metallic = 0.05f,
+		float glossiness = 0.90f,
+		HideFlags hideFlags = HideFlags.HideAndDontSave
+	) =>
+		PrefabGlossyMaterialHelper.CreateEmissiveGlassMaterial(
+			name,
+			tint,
+			albedoScale,
+			alpha,
+			metallic,
+			glossiness,
+			hideFlags
+		);
+
+	/// <summary>
 	/// Creates a deferred-lit <c>Standard</c> Cutout material suitable for flush decals and icons so they
 	/// receive room lighting and shadows while discarding transparent pixels cleanly.
 	/// Returns <c>null</c> on headless servers or if no shader is available.
@@ -161,10 +178,7 @@ public static class PrefabMaterialHelper {
 		if (sourceTemplate != null) {
 			mat = new Material(sourceTemplate);
 		} else {
-			Shader shader = Shader.Find("Standard");
-			if (shader == null) {
-				shader = Shader.Find("Sprites/Default");
-			}
+			Shader shader = PrefabShaderIds.FindStandardShaderFallback();
 			if (shader == null) return null;
 			mat = new Material(shader);
 		}
@@ -175,8 +189,8 @@ public static class PrefabMaterialHelper {
 
 		if (mat.shader != null && mat.shader.name == "Standard") {
 			ConfigureStandardBlendMode(mat, StandardBlendMode.Cutout, cutoff: cutoff);
-			mat.SetFloat(GlossinessId, glossiness);
-			mat.SetFloat(MetallicId, metallic);
+			mat.SetFloat(PrefabShaderIds.Glossiness, glossiness);
+			mat.SetFloat(PrefabShaderIds.Metallic, metallic);
 			PrefabTextureHelper.ClearEmission(mat);
 		}
 		return mat;
@@ -230,16 +244,16 @@ public static class PrefabMaterialHelper {
 		bool clearMapsAndKeywords = true
 	) {
 		if (mat == null) return;
-		SetFloatIfPresent(mat, MetallicId, metallic);
-		SetFloatIfPresent(mat, GlossinessId, glossiness);
-		SetFloatIfPresent(mat, GlossMapScaleId, glossiness);
+		SetFloatIfPresent(mat, PrefabShaderIds.Metallic, metallic);
+		SetFloatIfPresent(mat, PrefabShaderIds.Glossiness, glossiness);
+		SetFloatIfPresent(mat, PrefabShaderIds.GlossMapScale, glossiness);
 		if (!clearMapsAndKeywords) {
 			return;
 		}
-		ClearTextureIfPresent(mat, BumpMapId);
-		ClearTextureIfPresent(mat, MetallicGlossMapId);
-		ClearTextureIfPresent(mat, SpecGlossMapId);
-		ClearTextureIfPresent(mat, OcclusionMapId);
+		ClearTextureIfPresent(mat, PrefabShaderIds.BumpMap);
+		ClearTextureIfPresent(mat, PrefabShaderIds.MetallicGlossMap);
+		ClearTextureIfPresent(mat, PrefabShaderIds.SpecGlossMap);
+		ClearTextureIfPresent(mat, PrefabShaderIds.OcclusionMap);
 		mat.DisableKeyword("_NORMALMAP");
 		mat.DisableKeyword("_METALLICGLOSSMAP");
 		mat.DisableKeyword("_SPECGLOSSMAP");
@@ -319,7 +333,8 @@ public static class PrefabMaterialHelper {
 		Texture2D output = new(width, height, TextureFormat.RGBA32, mipChain) {
 			name = string.IsNullOrEmpty(source.name) ? "RemappedTexture" : source.name + "_Remapped",
 			filterMode = source.filterMode,
-			wrapMode = source.wrapMode
+			wrapMode = source.wrapMode,
+			hideFlags = HideFlags.HideAndDontSave
 		};
 		output.SetPixels32(pixels);
 		output.Apply(updateMipmaps: mipChain, makeNoLongerReadable: true);
@@ -387,10 +402,7 @@ public static class PrefabMaterialHelper {
 	/// Destroys tracked runtime materials (typically on <c>Prefab.Clear</c>).
 	/// </summary>
 	public static void Reset() {
-		if (_darkGlassMaterial != null) {
-			Object.Destroy(_darkGlassMaterial);
-			_darkGlassMaterial = null;
-		}
+		PrefabCacheCleanup.DestroyAndNull(ref _darkGlassMaterial);
 		BundleModelHelper.Reset();
 	}
 }

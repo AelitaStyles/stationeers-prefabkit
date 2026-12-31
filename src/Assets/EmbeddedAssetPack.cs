@@ -28,6 +28,7 @@ public sealed class EmbeddedAssetPack {
 	private readonly Dictionary<string, GameObject> _modelCache = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, Mesh> _bakedMeshCache = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, Texture2D> _textureCache = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, Sprite> _iconSpriteCache = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, AudioClip> _audioCache = new(StringComparer.OrdinalIgnoreCase);
 	private readonly List<Object> _trackedObjects = new();
 
@@ -153,15 +154,7 @@ public sealed class EmbeddedAssetPack {
 
 		GameObject model = LoadModel(candidates);
 		if (model == null) return null;
-		MeshFilter mf = model.GetComponentInChildren<MeshFilter>(true);
-		if (mf == null || mf.sharedMesh == null) return null;
-
-		Mesh mesh = GlbMeshTransformBaker.BakeToModelRoot(model.transform, mf.transform, mf.sharedMesh, out bool createdClone);
-		if (createdClone) {
-			_trackedObjects.Add(mesh);
-		}
-		_bakedMeshCache[entry.ResourceName] = mesh;
-		return mesh;
+		return LoadBakedMesh(entry.ResourceName, model, model.GetComponentInChildren<MeshFilter>(true));
 	}
 
 	/// <summary>
@@ -183,11 +176,13 @@ public sealed class EmbeddedAssetPack {
 		}
 
 		GameObject model = LoadModel(modelStem);
-		MeshFilter mf = FindNamedMeshFilter(model, nodeName);
-		if (mf == null) {
+		return LoadBakedMesh(cacheKey, model, FindNamedMeshFilter(model, nodeName));
+	}
+
+	private Mesh LoadBakedMesh(string cacheKey, GameObject model, MeshFilter mf) {
+		if (model == null || mf == null || mf.sharedMesh == null) {
 			return null;
 		}
-
 		Mesh mesh = GlbMeshTransformBaker.BakeToModelRoot(model.transform, mf.transform, mf.sharedMesh, out bool createdClone);
 		if (createdClone) {
 			_trackedObjects.Add(mesh);
@@ -214,6 +209,48 @@ public sealed class EmbeddedAssetPack {
 	/// <summary>Loads and caches an embedded texture with default mipmap and GPU-only settings.</summary>
 	public Texture2D LoadTexture(params string[] candidates) =>
 		LoadTextureCore(mipChain: true, readable: false, linear: false, candidates);
+
+	/// <summary>
+	/// Loads and caches an embedded monochrome white-on-transparent icon PNG as a trilinear,
+	/// mip-alpha-boosted <see cref="Sprite"/> owned by this pack (released on <see cref="Unload"/>).
+	/// </summary>
+	public Sprite LoadMonochromeIconSprite(
+		string candidate,
+		bool tightCrop = true,
+		int padPixels = 3,
+		byte alphaThreshold = 16
+	) {
+		if (PrefabRegistryHelper.IsHeadless || string.IsNullOrEmpty(candidate)) {
+			return null;
+		}
+		EnsureIndexed();
+		if (!ResolveEntry(new[] { candidate }, TextureExtensions, out ResourceEntry entry)) {
+			return null;
+		}
+		string cacheKey = $"{entry.ResourceName}|{(tightCrop ? 1 : 0)}|{padPixels}|{alphaThreshold}";
+		if (_iconSpriteCache.TryGetValue(cacheKey, out Sprite cached) && cached != null) {
+			return cached;
+		}
+
+		byte[] bytes = ReadEmbeddedResource(_assembly, entry.ResourceName);
+		Sprite sprite = PrefabTextureHelper.LoadMonochromeIconSprite(
+			bytes,
+			spriteName: entry.FileStem,
+			pixelsPerUnit: 0f,
+			tightCrop: tightCrop,
+			padPixels: padPixels,
+			alphaThreshold: alphaThreshold
+		);
+		if (sprite != null) {
+			if (sprite.texture != null) {
+				sprite.texture.hideFlags = HideFlags.HideAndDontSave;
+				_trackedObjects.Add(sprite.texture);
+			}
+			_trackedObjects.Add(sprite);
+			_iconSpriteCache[cacheKey] = sprite;
+		}
+		return sprite;
+	}
 
 	private Texture2D LoadTextureCore(bool mipChain, bool readable, bool linear, string[] candidates) {
 		if (PrefabRegistryHelper.IsHeadless) {
@@ -254,18 +291,7 @@ public sealed class EmbeddedAssetPack {
 			return DdsTextureLoader.LoadTexture(bytes, entry.FileStem, linear);
 		}
 
-		Texture2D tex = new(2, 2, TextureFormat.RGBA32, mipChain, linear) {
-			name = entry.FileStem
-		};
-		if (!ImageConversion.LoadImage(tex, bytes, markNonReadable: false)) {
-			Object.Destroy(tex);
-			return null;
-		}
-		if (!readable && (tex.width & 3) == 0 && (tex.height & 3) == 0) {
-			tex.Compress(highQuality: true);
-		}
-		tex.Apply(updateMipmaps: mipChain, makeNoLongerReadable: !readable);
-		return tex;
+		return GlbUnityMaterialBuilder.DecodePngTexture(bytes, entry.FileStem, mipChain, readable, linear);
 	}
 
 	/// <summary>
@@ -311,19 +337,11 @@ public sealed class EmbeddedAssetPack {
 		_modelCache.Clear();
 		_bakedMeshCache.Clear();
 		_textureCache.Clear();
+		_iconSpriteCache.Clear();
 		_audioCache.Clear();
 
-		for (int i = _trackedObjects.Count - 1; i >= 0; i--) {
-			if (_trackedObjects[i] != null) {
-				Object.Destroy(_trackedObjects[i]);
-			}
-		}
-		_trackedObjects.Clear();
-
-		if (_templateHost != null) {
-			Object.Destroy(_templateHost);
-			_templateHost = null;
-		}
+		PrefabCacheCleanup.DestroyAndClear(_trackedObjects);
+		PrefabCacheCleanup.DestroyAndNull(ref _templateHost);
 	}
 
 	private GameObject EnsureTemplateHost() {

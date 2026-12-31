@@ -28,14 +28,15 @@ internal static class PrefabRegistrationCore {
 		});
 	}
 
-	internal static void RegisterCraftableDynamicThing(DynamicThing prefab, MachineTier tier, Sprite thumbnail) {
+	internal static void RegisterDynamicThing(DynamicThing prefab) {
 		if (prefab == null) return;
 		prefab._originalPrefab = prefab;
-		prefab.RecipeTier = tier;
 		if (!string.IsNullOrEmpty(prefab.CustomName)) {
 			PrefabLocalization.EnsureThingRegistered(prefab.PrefabHash, prefab.CustomName);
 		}
-		Prefab.RegisterExisting(prefab);
+		if (Prefab.Find<Thing>(prefab.PrefabName) == null) {
+			Prefab.RegisterExisting(prefab);
+		}
 		RegisterSourcePrefab(prefab);
 
 		if (DynamicThing.DynamicThingPrefabs is { } dynamicPrefabs) {
@@ -50,7 +51,12 @@ internal static class PrefabRegistrationCore {
 			&& !cartridgePrefabs.Contains(cartridge)) {
 			cartridgePrefabs.Add(cartridge);
 		}
+	}
 
+	internal static void RegisterCraftableDynamicThing(DynamicThing prefab, MachineTier tier, Sprite thumbnail) {
+		if (prefab == null) return;
+		prefab.RecipeTier = tier;
+		RegisterDynamicThing(prefab);
 		EnsureInputPrefabsEntry(prefab, thumbnail != null ? thumbnail : prefab.Thumbnail);
 	}
 
@@ -67,7 +73,9 @@ internal static class PrefabRegistrationCore {
 		if (!string.IsNullOrEmpty(structure.CustomName)) {
 			PrefabLocalization.EnsureThingRegistered(structure.PrefabHash, structure.CustomName);
 		}
-		Prefab.RegisterExisting(structure);
+		if (Prefab.Find<Thing>(structure.PrefabName) == null) {
+			Prefab.RegisterExisting(structure);
+		}
 		RegisterSourcePrefab(structure);
 	}
 

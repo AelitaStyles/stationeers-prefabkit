@@ -19,14 +19,7 @@ internal static class LogicUnitBlueprintBuilder {
 	private static readonly List<Object> OwnedAssets = new();
 
 	/// <summary>Disposes cloned blueprint prefabs and combined ghost meshes on <c>Prefab.Clear</c> or shutdown.</summary>
-	internal static void Reset() {
-		for (int i = 0; i < OwnedAssets.Count; i++) {
-			if (OwnedAssets[i] != null) {
-				Object.Destroy(OwnedAssets[i]);
-			}
-		}
-		OwnedAssets.Clear();
-	}
+	internal static void Reset() => PrefabCacheCleanup.DestroyAndClear(OwnedAssets);
 
 	/// <summary>
 	/// Clones <paramref name="source"/>'s <see cref="Thing.Blueprint"/> and replaces its mesh and
@@ -44,31 +37,23 @@ internal static class LogicUnitBlueprintBuilder {
 			return;
 		}
 
-		Mesh ghostMesh = BuildCombinedGhostMesh(clone, spec, housingMesh, screwPositions, screwFaceZ);
+		Mesh ghostMesh = LogicUnitGhostMeshBuilder.BuildCombinedGhostMesh(clone, spec, housingMesh, screwPositions, screwFaceZ);
 		List<Edge> edges = LogicUnitWireframeExtractor.ExtractFeatureEdges(ghostMesh);
 
-		GameObject tempRoot = new($"{clone.PrefabName}_TempBpRoot");
-		tempRoot.SetActive(false);
-		GameObject bp;
-		try {
-			bp = Object.Instantiate(source.Blueprint, tempRoot.transform);
-			bp.name = $"{clone.PrefabName}_Blueprint";
-			bp.SetActive(source.Blueprint.activeSelf);
-
-			ConfigureBlueprintComponents(bp, ghostMesh, edges);
-
-			if (Prefab.PrefabsGameObject != null) {
-				bp.transform.SetParent(Prefab.PrefabsGameObject.transform, false);
-			} else {
-				bp.transform.SetParent(null, false);
-				Object.DontDestroyOnLoad(bp);
+		GameObject bp = DormantCloneHelper.InstantiateDormant(
+			source.Blueprint,
+			$"{clone.PrefabName}_Blueprint",
+			cloneGo => {
+				ConfigureBlueprintComponents(cloneGo, ghostMesh, edges);
+				return true;
 			}
-		} finally {
-			Object.DestroyImmediate(tempRoot);
+		);
+		if (bp == null) {
+			Object.Destroy(ghostMesh);
+			return;
 		}
 
 		clone.Blueprint = bp;
-
 		OwnedAssets.Add(ghostMesh);
 		OwnedAssets.Add(bp);
 	}
@@ -91,8 +76,10 @@ internal static class LogicUnitBlueprintBuilder {
 			wf.WireframeEdges = edges;
 		}
 	}
+}
 
-	private static Mesh BuildCombinedGhostMesh(
+internal static class LogicUnitGhostMeshBuilder {
+	internal static Mesh BuildCombinedGhostMesh(
 		LogicUnitBase clone,
 		LogicUnitSpec spec,
 		Mesh housingMesh,
@@ -118,7 +105,8 @@ internal static class LogicUnitBlueprintBuilder {
 		}
 
 		Mesh combined = new() {
-			name = $"{clone.PrefabName}_BlueprintMesh"
+			name = $"{clone.PrefabName}_BlueprintMesh",
+			hideFlags = HideFlags.HideAndDontSave
 		};
 		combined.SetVertices(verts);
 		combined.SetTriangles(tris, 0);

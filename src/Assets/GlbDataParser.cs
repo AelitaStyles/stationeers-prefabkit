@@ -502,12 +502,10 @@ internal static class GlbDataParser {
 		return indices;
 	}
 
-	private static void ReverseTriangleWinding(int[] indices) {
+	internal static void ReverseTriangleWinding(int[] indices) {
 		// Reverse winding (i0, i2, i1) to match X-axis reflection into left-handed Unity space.
 		for (int i = 0; i + 2 < indices.Length; i += 3) {
-			int tmp = indices[i + 1];
-			indices[i + 1] = indices[i + 2];
-			indices[i + 2] = tmp;
+			(indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
 		}
 	}
 

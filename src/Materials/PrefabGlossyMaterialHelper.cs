@@ -1,8 +1,6 @@
 // Copyright (c) 2026 Aelita Styles
 // SPDX-License-Identifier: MIT
 
-using Assets.Scripts.Objects;
-using Assets.Scripts.Objects.Items;
 using UnityEngine;
 
 namespace Stationeers.PrefabKit;
@@ -12,12 +10,6 @@ namespace Stationeers.PrefabKit;
 /// preset builders backing <see cref="PrefabMaterialHelper"/>.
 /// </summary>
 internal static class PrefabGlossyMaterialHelper {
-	private static readonly int MetallicId = Shader.PropertyToID("_Metallic");
-	private static readonly int GlossinessId = Shader.PropertyToID("_Glossiness");
-	private static readonly int GlossyReflectionsId = Shader.PropertyToID("_GlossyReflections");
-	private static readonly int SpecularHighlightsId = Shader.PropertyToID("_SpecularHighlights");
-	private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
-
 	internal static Material CreateGlossyMaterial(
 		string name,
 		Color color,
@@ -38,16 +30,13 @@ internal static class PrefabGlossyMaterialHelper {
 			mat.mainTextureScale = Vector2.one;
 		}
 
-		PrefabMaterialHelper.SetFloatIfPresent(mat, MetallicId, metallic);
-		PrefabMaterialHelper.SetFloatIfPresent(mat, GlossinessId, glossiness);
-		PrefabMaterialHelper.SetFloatIfPresent(mat, GlossyReflectionsId, 1f);
-		PrefabMaterialHelper.SetFloatIfPresent(mat, SpecularHighlightsId, 1f);
+		PrefabMaterialHelper.SetFloatIfPresent(mat, PrefabShaderIds.Metallic, metallic);
+		PrefabMaterialHelper.SetFloatIfPresent(mat, PrefabShaderIds.Glossiness, glossiness);
+		PrefabMaterialHelper.SetFloatIfPresent(mat, PrefabShaderIds.GlossyReflections, 1f);
+		PrefabMaterialHelper.SetFloatIfPresent(mat, PrefabShaderIds.SpecularHighlights, 1f);
 		mat.DisableKeyword("_GLOSSYREFLECTIONS_OFF");
 		mat.DisableKeyword("_SPECULARHIGHLIGHTS_OFF");
-		mat.DisableKeyword("_EMISSION");
-		if (mat.HasProperty(EmissionColorId)) {
-			mat.SetColor(EmissionColorId, Color.black);
-		}
+		PrefabTextureHelper.ClearEmission(mat);
 
 		return mat;
 	}
@@ -67,14 +56,46 @@ internal static class PrefabGlossyMaterialHelper {
 			return null;
 		}
 
-		PrefabMaterialHelper.SetFloatIfPresent(mat, MetallicId, metallic);
-		PrefabMaterialHelper.SetFloatIfPresent(mat, GlossinessId, glossiness);
-		mat.EnableKeyword("_EMISSION");
-		if (mat.HasProperty(EmissionColorId)) {
-			mat.SetColor(EmissionColorId, emissionColor ?? color * emissionIntensity);
-		}
+		PrefabMaterialHelper.SetFloatIfPresent(mat, PrefabShaderIds.Metallic, metallic);
+		PrefabMaterialHelper.SetFloatIfPresent(mat, PrefabShaderIds.Glossiness, glossiness);
+		PrefabTextureHelper.SetEmission(
+			mat,
+			emissionColor ?? color * emissionIntensity,
+			emissionMap: null,
+			emissiveIsBlack: false
+		);
 		mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
 
+		return mat;
+	}
+
+	internal static Material CreateEmissiveGlassMaterial(
+		string name,
+		Color tint,
+		float albedoScale,
+		float alpha,
+		float metallic,
+		float glossiness,
+		HideFlags hideFlags
+	) {
+		if (PrefabRegistryHelper.IsHeadless) {
+			return null;
+		}
+		Shader shader = PrefabShaderIds.FindStandardShaderFallback();
+		if (shader == null) {
+			return null;
+		}
+
+		Material mat = new(shader) {
+			name = name ?? string.Empty,
+			color = new Color(tint.r * albedoScale, tint.g * albedoScale, tint.b * albedoScale, alpha),
+			hideFlags = hideFlags
+		};
+		PrefabMaterialHelper.ConfigureStandardBlendMode(mat, StandardBlendMode.Transparent, renderQueueOverride: 3000);
+		mat.SetInt("_ZWrite", 1);
+		PrefabMaterialHelper.SetFloatIfPresent(mat, PrefabShaderIds.Metallic, metallic);
+		PrefabMaterialHelper.SetFloatIfPresent(mat, PrefabShaderIds.Glossiness, glossiness);
+		PrefabTextureHelper.SetEmission(mat, Color.black, emissionMap: null, emissiveIsBlack: false);
 		return mat;
 	}
 
@@ -98,22 +119,19 @@ internal static class PrefabGlossyMaterialHelper {
 		}
 		mat.hideFlags = hideFlags;
 		mat.color = color;
+		mat.enableInstancing = true;
 		return mat;
 	}
 
 	private static Material InstantiateMaterial(bool useStationeersTemplate) {
 		if (useStationeersTemplate) {
-			SprayCan sprayCan = Prefab.Find<SprayCan>("ItemSprayCanWhite");
-			Material template = sprayCan != null ? sprayCan.PaintMaterial : null;
+			Material template = PrefabShaderIds.FindWhiteSprayCanPaintMaterial();
 			if (template != null) {
 				return new Material(template);
 			}
 		}
 
-		Shader shader = Shader.Find("Standard");
-		if (shader == null) {
-			shader = Shader.Find("Universal Render Pipeline/Lit");
-		}
+		Shader shader = PrefabShaderIds.FindStandardShaderFallback(allowUrp: true, allowSpritesDefault: false);
 		return shader != null ? new Material(shader) : null;
 	}
 }

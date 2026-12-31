@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Assets | Stationeers Prefab Kit</title>
+	<meta name="description" content="API reference for Assets in Stationeers Prefab Kit.">
+	<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+	<header class="site-header">
+		<div class="header-inner">
+			<a class="site-brand" href="./index.html">Stationeers Prefab Kit</a>
+			<nav class="primary-nav" aria-label="Primary">
+				<ul>
+					<li><a href="./index.html">Overview</a></li>
+					<li><a href="./assets.html" aria-current="page">Assets</a></li>
+					<li><a href="./cloning.html">Cloning</a></li>
+					<li><a href="./logic-units.html">Logic Units</a></li>
+					<li><a href="./materials.html">Materials</a></li>
+					<li><a href="./meshes.html">Meshes</a></li>
+					<li><a href="./metadata.html">Metadata</a></li>
+					<li><a href="./prefabs.html">Prefabs</a></li>
+					<li><a href="./thumbnails.html">Thumbnails</a></li>
+				</ul>
+			</nav>
+		</div>
+	</header>
+	<main class="page-layout">
+		<aside class="page-toc" aria-label="On this page">
+			<p class="page-toc-title">On this page</p>
+			<ul>
+				<li><a href="#embedded-asset-pack">EmbeddedAssetPack</a></li>
+				<li><a href="#readable-mesh-resolver">ReadableMeshResolver</a></li>
+			</ul>
+		</aside>
+		<div class="page-content">
+			<section class="page-intro">
+				<h1 id="main-content" tabindex="-1">Assets</h1>
+				<p class="lead">Public API types in Assets (2 types).</p>
+			</section>
+			<section>
+				<h2 id="embedded-asset-pack"><code>EmbeddedAssetPack</code></h2>
+				<p class="decl">public sealed class EmbeddedAssetPack &middot; Stationeers.PrefabKit &middot; src/Assets/EmbeddedAssetPack.cs</p>
+				<p>Embedded asset pack loading <code>.glb</code> models, <code>.dds.gz</code>/<code>.dds</code>/<code>.png</code> textures, and <code>.wav</code> (PCM or IMA-ADPCM) audio clips directly from managed assembly resources.</p>
+				<div tabindex="0" role="region" aria-labelledby="embedded-asset-pack-members" class="table-wrapper">
+					<table>
+						<caption id="embedded-asset-pack-members">EmbeddedAssetPack Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public EmbeddedAssetPack(Assembly assembly, string resourcePrefix = null)</code></td>
+								<td data-label="Kind">Constructor</td>
+								<td data-label="Summary">Creates an asset pack scanning embedded resources in <code>assembly</code> whose logical names start with <code>resourcePrefix</code> (defaults to <code>{AssemblyName}.Assets.</code>).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static byte[] ReadEmbeddedResource(Assembly assembly, string resourceName)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Reads an embedded manifest resource from <code>assembly</code> into a byte array, or returns <code>null</code> if the resource does not exist.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public bool HasAsset(params string[] candidates)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Returns <code>true</code> if any embedded resource matches <code>candidates</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public GameObject LoadModel(params string[] candidates)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Resolves and caches a dormant template <code>GameObject</code> built from an embedded <code>.glb</code> model. Returns <code>null</code> on headless servers or when no matching model exists.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Mesh LoadMesh(params string[] candidates)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Resolves an embedded <code>.glb</code> model and returns its first mesh with any root-relative node rotation, scale, and translation baked into the mesh vertices and normals.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Mesh LoadNamedMesh(string modelStem, string nodeName)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Resolves a specific named child mesh from a multi-object embedded <code>.glb</code> model with its root-relative node transform baked into the mesh vertices and normals.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Texture2D LoadTexture(params string[] candidates)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Loads and caches an embedded texture with default mipmap and GPU-only settings.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Sprite LoadMonochromeIconSprite( string candidate, bool tightCrop = true, int padPixels = 3, byte alphaThreshold = 16 )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Loads and caches an embedded monochrome white-on-transparent icon PNG as a trilinear, mip-alpha-boosted <code>Sprite</code> owned by this pack (released on <code>Unload</code>).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public AudioClip LoadAudioClip(params string[] candidates)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Decodes and caches an embedded <code>.wav</code> (PCM or IMA-ADPCM) audio clip synchronously.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public void Unload()</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Destroys all cached models, meshes, materials, textures, and audio clips owned by this pack.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="readable-mesh-resolver"><code>ReadableMeshResolver</code></h2>
+				<p class="decl">public static class ReadableMeshResolver &middot; Stationeers.PrefabKit &middot; src/Assets/ReadableMeshResolver.cs</p>
+				<p>Resolves CPU-readable <code>Mesh</code> instances, returning the live mesh directly when <code>Mesh.isReadable</code> is <code>true</code> and falling back to an embedded <code>EmbeddedAssetPack</code> mesh when Unity stripped CPU read access from a vanilla prefab mesh.</p>
+				<div tabindex="0" role="region" aria-labelledby="readable-mesh-resolver-members" class="table-wrapper">
+					<table>
+						<caption id="readable-mesh-resolver-members">ReadableMeshResolver Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public static bool TryResolveReadableMesh( Mesh source, EmbeddedAssetPack pack, string bundlePath, string nodeName, out Mesh readableMesh )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Returns <code>source</code> when readable, otherwise loads <code>nodeName</code> from <code>bundlePath</code> via <code>pack</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static bool TryResolveReadableMesh( Mesh source, Func&lt;Mesh&gt; fallbackLoader, out Mesh readableMesh )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Returns <code>source</code> when readable, otherwise invokes <code>fallbackLoader</code> and verifies the loaded fallback mesh is readable.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+		</div>
+	</main>
+	<footer class="site-footer">
+		<div class="footer-inner">
+			<p>Stationeers Prefab Kit &middot; MIT Licence &middot; Generated from source XML comments.</p>
+		</div>
+	</footer>
+	<script src="./search-index.js"></script>
+	<script src="./search.js"></script>
+</body>
+</html>

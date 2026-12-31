@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Cloning | Stationeers Prefab Kit</title>
+	<meta name="description" content="API reference for Cloning in Stationeers Prefab Kit.">
+	<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+	<header class="site-header">
+		<div class="header-inner">
+			<a class="site-brand" href="./index.html">Stationeers Prefab Kit</a>
+			<nav class="primary-nav" aria-label="Primary">
+				<ul>
+					<li><a href="./index.html">Overview</a></li>
+					<li><a href="./assets.html">Assets</a></li>
+					<li><a href="./cloning.html" aria-current="page">Cloning</a></li>
+					<li><a href="./logic-units.html">Logic Units</a></li>
+					<li><a href="./materials.html">Materials</a></li>
+					<li><a href="./meshes.html">Meshes</a></li>
+					<li><a href="./metadata.html">Metadata</a></li>
+					<li><a href="./prefabs.html">Prefabs</a></li>
+					<li><a href="./thumbnails.html">Thumbnails</a></li>
+				</ul>
+			</nav>
+		</div>
+	</header>
+	<main class="page-layout">
+		<aside class="page-toc" aria-label="On this page">
+			<p class="page-toc-title">On this page</p>
+			<ul>
+				<li><a href="#prefab-clone-helper">PrefabCloneHelper</a></li>
+				<li><a href="#prefab-registry-helper">PrefabRegistryHelper</a></li>
+				<li><a href="#prefab-reset-registry">PrefabResetRegistry</a></li>
+			</ul>
+		</aside>
+		<div class="page-content">
+			<section class="page-intro">
+				<h1 id="main-content" tabindex="-1">Cloning</h1>
+				<p class="lead">Public API types in Cloning (3 types).</p>
+			</section>
+			<section>
+				<h2 id="prefab-clone-helper"><code>PrefabCloneHelper</code></h2>
+				<p class="decl">public static class PrefabCloneHelper &middot; Stationeers.PrefabKit &middot; src/Cloning/PrefabCloneHelper.cs</p>
+				<p>High-level helper for cloning vanilla <code>DynamicThing</code> prefabs with optional PCB HSV accent recolours, off-screen rendered thumbnails, and craftable prefab registration.</p>
+				<div tabindex="0" role="region" aria-labelledby="prefab-clone-helper-members" class="table-wrapper">
+					<table>
+						<caption id="prefab-clone-helper-members">PrefabCloneHelper Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public static T CloneDormant&lt;T&gt;(T source, string prefabName, Action&lt;T&gt; configure = null) where T : Thing</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Clones <code>source</code> under an inactive temporary root so <code>Awake()</code> stays dormant while <code>configure</code> mutates the clone, preserving <code>activeSelf</code> so spawned instances run <code>Awake()</code> normally before reparenting under <code>Prefab.PrefabsGameObject</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static TTarget CloneDormantWithSwap&lt;TSource, TTarget&gt;( TSource source, string prefabName, Action&lt;TTarget&gt; configure = null ) where TSource : Thing where TTarget : Thing</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Clones <code>source</code> under an inactive temporary root, replaces its <code>TSource</code> component with <code>TTarget</code>, copies all shared instance fields up the common base hierarchy, rebinds <code>Interactables</code> and <code>Slots</code> parent references, and reparents under <code>Prefab.PrefabsGameObject</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static T CloneAndRegister&lt;T&gt;( string sourceName, string prefabName, int prefabHash, string displayName, float? targetAccentHue, string thumbnailName, out Sprite generatedThumbnail, Action&lt;T&gt; configure = null, MachineTier tier = MachineTier.TierOne, Vector3? thumbnailViewDir = null, float thumbnailRollDeg = 0f, int thumbnailSize = 256 ) where T : DynamicThing</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Clones <code>sourceName</code> into a new <code>T</code> prefab under <code>Prefab.PrefabsGameObject</code>, optionally recolours its PCB accent hue and renders a thumbnail on clients, and registers it as a craftable <code>DynamicThing</code>. Pass <code>targetAccentHue</code> = <code>null</code> to preserve the source prefab&#39;s default PCB texture.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static TTarget CloneAndRegisterWithSwap&lt;TSource, TTarget&gt;( string sourceName, string prefabName, int prefabHash, string displayName, float? targetAccentHue, string thumbnailName, out Sprite generatedThumbnail, Action&lt;TTarget&gt; configure = null, MachineTier tier = MachineTier.TierOne, Vector3? thumbnailViewDir = null, float thumbnailRollDeg = 0f, int thumbnailSize = 256 ) where TSource : DynamicThing where TTarget : DynamicThing</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Clones <code>sourceName</code> (<code>TSource</code>) while swapping its component to <code>TTarget</code>, optionally recolours its PCB accent hue and renders a thumbnail on clients, and registers it as a craftable <code>DynamicThing</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void EnsureInputPrefabsEntry(DynamicThing prefab, Sprite thumbnail)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Inserts a <code>Assets.Scripts.UI.PrefabReference</code> entry into the fabricator UI list if already built.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void SyncThumbnail(int prefabHash, Sprite thumbnail)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Copies <code>thumbnail</code> onto an existing <code>Assets.Scripts.UI.InputPrefabs</code> entry.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void Reset()</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Disposes tracked PrefabKit materials, textures, thumbnail sprites, and mesh caches on <code>Prefab.Clear</code>.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="prefab-registry-helper"><code>PrefabRegistryHelper</code></h2>
+				<p class="decl">public static class PrefabRegistryHelper &middot; Stationeers.PrefabKit &middot; src/Cloning/PrefabRegistryHelper.cs</p>
+				<p>Shared helpers for cloning Stationeers prefabs, registering craftable <code>DynamicThing</code> entries across <code>Prefab</code>, <code>WorldManager</code>, and <code>InputPrefabs</code>, stripping vanilla meshes, rebuilding <code>ThingRenderer</code> lists, and fitting collider bounds.</p>
+				<div tabindex="0" role="region" aria-labelledby="prefab-registry-helper-members" class="table-wrapper">
+					<table>
+						<caption id="prefab-registry-helper-members">PrefabRegistryHelper Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public static bool IsHeadless</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary"><code>true</code> when running on a headless/dedicated server where visuals and thumbnail cameras must not run.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static MultiConstructor CloneKit(MultiConstructor source, string prefabName, string displayName)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Clones a vanilla <code>MultiConstructor</code> kit prefab with a new name, hash, and empty constructable list.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void RegisterDynamicThing(DynamicThing prefab)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Registers a cloned non-craftable <code>DynamicThing</code> with <code>Prefab</code>, <code>WorldManager.SourcePrefabs</code>, <code>DynamicThing.DynamicThingPrefabs</code> (sorted), and <code>Assets.Scripts.Objects.Items.Cartridge.AllCartridgePrefabs</code> when applicable.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void RegisterCraftableDynamicThing(DynamicThing prefab, MachineTier tier, Sprite thumbnail = null)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Registers a cloned <code>DynamicThing</code> with <code>Prefab</code>, <code>WorldManager.SourcePrefabs</code>, <code>DynamicThing.DynamicThingPrefabs</code> (sorted), and <code>InputPrefabs</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void RegisterSourcePrefab(Thing prefab)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Adds <code>prefab</code> to <code>WorldManager.SourcePrefabs</code> if not already present.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void RegisterStructurePrefab(Structure structure)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Registers a custom <code>Structure</code> prefab with both <code>Prefab.RegisterExisting</code> and <code>WorldManager.SourcePrefabs</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void EnsureInputPrefabsEntry(DynamicThing prefab, Sprite thumbnail = null)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Inserts a <code>PrefabReference</code> entry into <code>InputPrefabs</code> if the fabricator UI list has already been built, and syncs its thumbnail sprite.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void SyncInputPrefabsThumbnail(int prefabHash, Sprite thumbnail)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Updates the matching <code>InputPrefabs</code> UI entry sprite for <code>prefabHash</code> if present.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void SyncInputPrefabsThumbnail(Thing prefab)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Updates the matching <code>InputPrefabs</code> UI entry sprite for <code>prefab</code> if present.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void StripMeshComponents( GameObject root, Func&lt;Transform, bool&gt; exclude = null, bool stripLodGroups = false )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Removes <code>MeshRenderer</code>, <code>MeshFilter</code>, and optionally <code>LODGroup</code> components beneath <code>root</code>, skipping any transform matched by <code>exclude</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void StripVanillaVisualsAndTriggers(Thing prefab)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Strips all vanilla visual components (<code>TMPro.TMP_Text</code>, <code>Canvas</code>, <code>SpriteRenderer</code>, meshes, LOD groups), colliders, interactables, and <code>*ConnectionTrigger*</code> children from a cloned structure before attaching a custom GLB model.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void StripInheritedAnimators(Thing prefab)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Destroys all inherited <code>Animator</code> components on <code>prefab</code> and clears <code>Thing.BaseAnimator</code> so cloned vanilla tools/structures do not fight procedural motion.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void CollapseToSingleBuildState(Structure structure, bool canManufacture = true, bool blockAir = false)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Collapses a cloned multi-stage <code>Structure</code> down to a single completed build state.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static Interactable EnsureStateInteractable( Thing prefab, InteractableType action, string name, int defaultState = 0, bool canKeyInteract = false )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Updates an existing <code>Interactable</code> matching <code>action</code> or appends a new join-synced entry on <code>prefab</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void ReindexInteractables(Thing prefab)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Rebinds <code>Interactable.Parent</code> on every entry in <code>prefab</code>&#39;s <code>Thing.Interactables</code> list after a component swap.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void ClearVanillaBuildStateVisuals( Structure structure, MeshRenderer primaryVisualizer, bool preserveLinkedObjects = false, bool visualizerOnAllStates = false, bool clearBlueprint = false )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Clears vanilla <code>Structure</code> build-state batch draw data and state meshes so custom renderers are rendered directly. Optionally preserves <code>BuildState.LinkedGameObjects</code>, applies <code>primaryVisualizer</code> across every build state, and clears cached blueprint/wireframe refs.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static Connection AddFaceConnection( SmallGrid target, Vector3 outwardDirection, NetworkType connectionType = NetworkType.Power, ConnectionRole role = ConnectionRole.None, float cellHalfSize = 0.25f, float outsideOffset = 0.06f, string objectName = &quot;PowerConnection&quot; )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Creates a <code>SmallGrid</code> connection transform positioned just outside the cell face along <code>outwardDirection</code> with <code>+Z</code> pointing back into the device, and appends a fresh <code>Connection</code> to <code>SmallGrid.OpenEnds</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static bool RebindOpenEnd( SmallGrid target, SmallGrid source, string triggerChildName, NetworkType fallbackType = NetworkType.PowerAndData, ConnectionRole fallbackRole = ConnectionRole.None )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Replaces <code>target</code>&#39;s <code>SmallGrid.OpenEnds</code> with a fresh <code>Connection</code> bound to the named trigger child under <code>target</code>, preserving <code>source</code>&#39;s connection type and role when available.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static bool AddOpenEnd( SmallGrid target, string triggerChildName, NetworkType connectionType, ConnectionRole role = ConnectionRole.None, float fallbackTriggerRadius = 0.15f )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Appends a <code>Connection</code> to <code>target</code>&#39;s <code>SmallGrid.OpenEnds</code> bound to the named trigger child under <code>target</code>, adding a trigger <code>SphereCollider</code> when none is present.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void RebuildThingRenderers(Thing thing, params MeshRenderer[] renderers)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Rebuilds <code>Thing.Renderers</code> from the given <code>renderers</code> and ensures each entry&#39;s shader property dictionaries are initialised.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static ThingRenderer FindThingRenderer(Thing thing, Renderer target)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Finds the <code>ThingRenderer</code> in <code>thing</code>&#39;s renderer list wrapping <code>target</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void ApplySharedMaterials(Thing thing, Renderer renderer, Material[] materials, bool notifyRenderStateChanged = false)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Assigns <code>materials</code> to <code>renderer</code> and synchronises the matching <code>ThingRenderer</code> on <code>thing</code>, optionally signalling <code>RenderStateChanged</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void BindBuildStateRenderers(Structure structure, params Renderer[] stateRenderers)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Binds each <code>Structure.BuildStates</code> entry&#39;s <code>BuildState.Visualizer</code> and <code>BuildState.RendererInstance</code> to the corresponding renderer in <code>stateRenderers</code> (falling back to the last non-null renderer) so <code>Structure.UpdateStateVisualizer</code> runs per-state visibility, colliders, and interactables cleanly.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void EnsureRendererPropertyDictionaries(Thing thing)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Initialises missing <code>ThingRenderer</code> shader property dictionaries on cloned prefabs so vanilla shader property updates never throw <code>NullReferenceException</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void SetLayerRecursively(GameObject root, int layer)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Sets the Unity layer recursively on <code>root</code> and all descendants.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static Bounds TransformBounds(Transform source, Transform targetSpace, Bounds localBounds)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Transforms <code>localBounds</code> from <code>source</code>&#39;s local space into <code>targetSpace</code>&#39;s local space.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static bool FitBoundsToModel( Thing target, GameObject modelRoot, bool stripMeshColliders = false, bool addBoxColliderIfMissing = false )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Computes combined local bounds for all <code>MeshFilter</code>s under <code>modelRoot</code> and fits <code>target</code>&#39;s non-trigger <code>BoxCollider</code> and <code>Thing.Bounds</code>. Returns <code>true</code> if at least one mesh contributed bounds.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void RefreshInteractableBounds(Thing target)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Refreshes cached world/local interaction bounds for all <code>Thing.Interactables</code> on <code>target</code> after modifying any interactable collider.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void ReplaceBlueprintMesh(Thing target, Thing source, GameObject modelRoot = null)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Clones <code>source</code>&#39;s <code>Thing.Blueprint</code>, keeps it inactive under <code>Prefab.PrefabsGameObject</code>, and swaps its mesh to the first <code>MeshFilter</code> found under <code>modelRoot</code> (or <code>target</code>).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static bool AttachConstructable(MultiConstructor targetKit, Structure variant)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Attaches <code>variant</code> to <code>targetKit</code>, updating its BuildState 0 <code>ToolEntry</code> and adding it to <code>Constructables</code> if not already present. Returns <code>true</code> if added.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static bool DetachConstructable(MultiConstructor sourceKit, Structure variant)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Removes <code>variant</code> from <code>sourceKit</code>&#39;s <code>Constructables</code> list.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static int MergeConstructables(MultiConstructor sourceKit, MultiConstructor targetKit)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Attaches all constructable variants from <code>sourceKit</code> onto <code>targetKit</code> without removing them from <code>sourceKit</code>. Returns the number of newly added variants.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void Reset()</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Clears static mesh inspection caches on <code>Prefab.Clear</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static Transform FindChildByNames(Transform root, params string[] names)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Finds the first descendant transform under <code>root</code> (excluding <code>root</code> itself) whose name matches any entry in <code>names</code> case-insensitively.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static MeshRenderer FindRendererByChildNames(Transform root, params string[] names)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Finds the first <code>MeshRenderer</code> on or under a descendant transform matching <code>names</code> case-insensitively.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static float MeasureSubmeshUvAspect( MeshRenderer renderer, int submeshIndex, float minAspect, float maxAspect, float defaultAspect )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Measures the physical UV aspect ratio (|dP/du| / |dP/dv|) of a readable submesh, returning <code>defaultAspect</code> if the mesh is unreadable or degenerate.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="prefab-reset-registry"><code>PrefabResetRegistry</code></h2>
+				<p class="decl">public static class PrefabResetRegistry &middot; Stationeers.PrefabKit &middot; src/Cloning/PrefabResetRegistry.cs</p>
+				<p>Registry of cache-reset callbacks invoked during <code>PrefabCloneHelper.Reset</code> so optional feature modules can register their own cleanup without coupling core cloning code to every prefab subsystem.</p>
+				<div tabindex="0" role="region" aria-labelledby="prefab-reset-registry-members" class="table-wrapper">
+					<table>
+						<caption id="prefab-reset-registry-members">PrefabResetRegistry Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public static void Register(Action callback)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Registers a reset callback if not already present.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void ResetAll()</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Invokes all registered reset callbacks, continuing if any single callback throws.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void Clear()</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Removes all registered callbacks.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+		</div>
+	</main>
+	<footer class="site-footer">
+		<div class="footer-inner">
+			<p>Stationeers Prefab Kit &middot; MIT Licence &middot; Generated from source XML comments.</p>
+		</div>
+	</footer>
+	<script src="./search-index.js"></script>
+	<script src="./search.js"></script>
+</body>
+</html>

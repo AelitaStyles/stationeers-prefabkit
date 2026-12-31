@@ -63,7 +63,6 @@ public static class StandaloneCircuitboardHelper {
 		}
 	}
 
-	/// <summary>Installs standalone circuitboard suppression patches once while holding <see cref="PatchGate"/>.</summary>
 	private static void EnsurePatchedLocked() {
 		if (_harmony != null) {
 			return;
@@ -81,13 +80,13 @@ public static class StandaloneCircuitboardHelper {
 	}
 
 	private static void ApplyGasDisplayPatches(Harmony harmony) {
-		PatchMethod(harmony, typeof(GasDisplay), nameof(GasDisplay.OnThreadUpdate), nameof(GasDisplayOnThreadUpdatePrefix));
-		PatchMethod(harmony, typeof(GasDisplay), nameof(GasDisplay.UpdateEachFrame), nameof(GasDisplayUpdateEachFramePrefix));
-		PatchMethod(harmony, typeof(GasDisplay), nameof(GasDisplay.OnDeviceListChanged), nameof(GasDisplayOnDeviceListChangedPrefix));
-		PatchMethod(harmony, typeof(GasDisplay), nameof(GasDisplay.SetFlag), nameof(GasDisplaySetFlagPrefix));
-		PatchMethod(harmony, typeof(GasDisplay), nameof(GasDisplay.ButtonToggleMode), nameof(GasDisplayButtonToggleModePrefix));
-		PatchMethod(harmony, typeof(GasDisplay), nameof(GasDisplay.CanDeviceLink), nameof(GasDisplayCanDeviceLinkPrefix));
-		PatchGetter(harmony, typeof(GasDisplay), nameof(GasDisplay.IsError), nameof(GasDisplayIsErrorPrefix));
+		PatchMethod(harmony, typeof(GasDisplay), nameof(GasDisplay.OnThreadUpdate), nameof(SkipIfRegisteredPrefix));
+		PatchMethod(harmony, typeof(GasDisplay), nameof(GasDisplay.UpdateEachFrame), nameof(SkipIfRegisteredPrefix));
+		PatchMethod(harmony, typeof(GasDisplay), nameof(GasDisplay.OnDeviceListChanged), nameof(SkipIfRegisteredPrefix));
+		PatchMethod(harmony, typeof(GasDisplay), nameof(GasDisplay.SetFlag), nameof(SkipIfRegisteredPrefix));
+		PatchMethod(harmony, typeof(GasDisplay), nameof(GasDisplay.ButtonToggleMode), nameof(SkipIfRegisteredPrefix));
+		PatchMethod(harmony, typeof(GasDisplay), nameof(GasDisplay.CanDeviceLink), nameof(ReturnFalseIfRegisteredPrefix));
+		PatchGetter(harmony, typeof(GasDisplay), nameof(GasDisplay.IsError), nameof(ReturnFalseIfRegisteredPrefix));
 	}
 
 	private static void ApplyCircuitboardAndMotherboardPatches(Harmony harmony) {
@@ -95,7 +94,7 @@ public static class StandaloneCircuitboardHelper {
 		PatchMethod(harmony, typeof(Circuitboard), nameof(Circuitboard.SetMode), nameof(CircuitboardSetModePrefix));
 		PatchMethod(harmony, typeof(Circuitboard), nameof(Circuitboard.IsEnslaveable), nameof(CircuitboardIsEnslaveablePrefix));
 		PatchGetter(harmony, typeof(Motherboard), nameof(Motherboard.IsOperable), nameof(MotherboardIsOperablePrefix));
-		PatchGetter(harmony, typeof(Motherboard), nameof(Motherboard.IsError), nameof(MotherboardIsErrorPrefix));
+		PatchGetter(harmony, typeof(Motherboard), nameof(Motherboard.IsError), nameof(ReturnFalseIfRegisteredPrefix));
 		PatchMethod(harmony, typeof(Motherboard), nameof(Motherboard.OnInsertedToComputer), nameof(OnInsertedToComputerPostfix), isPrefix: false);
 		PatchMethod(harmony, typeof(Motherboard), nameof(Motherboard.OnFinishedLoad), nameof(OnFinishedLoadPostfix), isPrefix: false);
 	}
@@ -129,31 +128,15 @@ public static class StandaloneCircuitboardHelper {
 		&& Registered.TryGetValue(board.PrefabName, out bool blockConfig)
 		&& blockConfig;
 
-	private static bool GasDisplayOnThreadUpdatePrefix(GasDisplay __instance) =>
-		!IsRegistered(__instance);
+	private static bool SkipIfRegisteredPrefix(Motherboard __instance) => !IsRegistered(__instance);
 
-	private static bool GasDisplayUpdateEachFramePrefix(GasDisplay __instance) =>
-		!IsRegistered(__instance);
-
-	private static bool GasDisplayOnDeviceListChangedPrefix(GasDisplay __instance) =>
-		!IsRegistered(__instance);
-
-	private static bool GasDisplaySetFlagPrefix(GasDisplay __instance) =>
-		!IsRegistered(__instance);
-
-	private static bool GasDisplayButtonToggleModePrefix(GasDisplay __instance) =>
-		!IsRegistered(__instance);
-
-	private static bool ReturnFalseIfRegistered(Motherboard board, ref bool result) {
-		if (IsRegistered(board)) {
-			result = false;
+	private static bool ReturnFalseIfRegisteredPrefix(Motherboard __instance, ref bool __result) {
+		if (IsRegistered(__instance)) {
+			__result = false;
 			return false;
 		}
 		return true;
 	}
-
-	private static bool GasDisplayCanDeviceLinkPrefix(GasDisplay __instance, ref bool __result) =>
-		ReturnFalseIfRegistered(__instance, ref __result);
 
 	private static bool CircuitboardDeviceListChangeTaskPrefix(Circuitboard __instance, ref UniTask __result) {
 		if (IsRegistered(__instance)) {
@@ -189,12 +172,6 @@ public static class StandaloneCircuitboardHelper {
 		}
 		return true;
 	}
-
-	private static bool MotherboardIsErrorPrefix(Motherboard __instance, ref bool __result) =>
-		ReturnFalseIfRegistered(__instance, ref __result);
-
-	private static bool GasDisplayIsErrorPrefix(GasDisplay __instance, ref bool __result) =>
-		ReturnFalseIfRegistered(__instance, ref __result);
 
 	private static void OnInsertedToComputerPostfix(Motherboard __instance, IComputer computer) {
 		if (computer != null && IsRegistered(__instance)) {

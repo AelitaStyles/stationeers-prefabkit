@@ -102,15 +102,9 @@ internal static class GlbMeshTransformBaker {
 			int[] indices = source.GetIndices(s);
 			MeshTopology topology = source.GetTopology(s);
 			if (flipWinding && topology == MeshTopology.Triangles) {
-				FlipTriangleWinding(indices);
+				GlbDataParser.ReverseTriangleWinding(indices);
 			}
 			baked.SetIndices(indices, topology, s);
-		}
-	}
-
-	private static void FlipTriangleWinding(int[] indices) {
-		for (int i = 0; i + 2 < indices.Length; i += 3) {
-			(indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
 		}
 	}
 

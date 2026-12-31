@@ -28,31 +28,20 @@ public static class PrefabCloneHelper {
 			return null;
 		}
 
-		GameObject tempRoot = new($"{prefabName}_TempCloneRoot");
-		tempRoot.SetActive(false);
-
-		try {
-			GameObject cloneGo = Object.Instantiate(source.gameObject, tempRoot.transform);
-			cloneGo.name = prefabName;
-			cloneGo.SetActive(source.gameObject.activeSelf);
-
+		T result = null;
+		DormantCloneHelper.InstantiateDormant(source.gameObject, prefabName, cloneGo => {
 			T clone = cloneGo.GetComponent<T>();
 			if (clone == null) {
-				Object.DestroyImmediate(cloneGo);
-				return null;
+				return false;
 			}
-
 			clone.PrefabName = prefabName;
 			clone.PrefabHash = Animator.StringToHash(prefabName);
 			clone._originalPrefab = clone;
-
 			configure?.Invoke(clone);
-
-			ReparentPrefab(cloneGo);
-			return clone;
-		} finally {
-			Object.DestroyImmediate(tempRoot);
-		}
+			result = clone;
+			return true;
+		});
+		return result;
 	}
 
 	/// <summary>
@@ -72,18 +61,11 @@ public static class PrefabCloneHelper {
 			return null;
 		}
 
-		GameObject tempRoot = new($"{prefabName}_TempCloneRoot");
-		tempRoot.SetActive(false);
-
-		try {
-			GameObject cloneGo = Object.Instantiate(source.gameObject, tempRoot.transform);
-			cloneGo.name = prefabName;
-			cloneGo.SetActive(source.gameObject.activeSelf);
-
+		TTarget result = null;
+		DormantCloneHelper.InstantiateDormant(source.gameObject, prefabName, cloneGo => {
 			TSource oldComp = cloneGo.GetComponent<TSource>();
 			if (oldComp == null) {
-				Object.DestroyImmediate(cloneGo);
-				return null;
+				return false;
 			}
 
 			TTarget newComp = cloneGo.AddComponent<TTarget>();
@@ -97,22 +79,10 @@ public static class PrefabCloneHelper {
 			Object.DestroyImmediate(oldComp);
 
 			configure?.Invoke(newComp);
-
-			ReparentPrefab(cloneGo);
-			return newComp;
-		} finally {
-			Object.DestroyImmediate(tempRoot);
-		}
-	}
-
-	/// <summary>Moves a freshly cloned prefab under <see cref="Prefab.PrefabsGameObject"/>, or marks it persistent if unavailable.</summary>
-	private static void ReparentPrefab(GameObject cloneGo) {
-		if (Prefab.PrefabsGameObject != null) {
-			cloneGo.transform.SetParent(Prefab.PrefabsGameObject.transform, false);
-		} else {
-			cloneGo.transform.SetParent(null, false);
-			Object.DontDestroyOnLoad(cloneGo);
-		}
+			result = newComp;
+			return true;
+		});
+		return result;
 	}
 
 	/// <summary>
@@ -267,14 +237,10 @@ public static class PrefabCloneHelper {
 	public static void Reset() {
 		PrefabThumbnailRenderer.Reset();
 		PrefabTextureHelper.Reset();
-		SwatchPaletteSampler.Reset();
 		PrefabMaterialHelper.Reset();
-		PrefabClothingHelper.Reset();
-		PrefabMeshNormalRepair.Reset();
-		MeshPlaneSplitter.Reset();
-		LogicUnitPrefabBuilder.Reset();
 		PrefabStructureHelper.Reset();
 		PrefabRegistryHelper.Reset();
+		PrefabResetRegistry.ResetAll();
 	}
 }
 
@@ -282,7 +248,7 @@ public static class PrefabCloneHelper {
 internal static class PrefabSwapHelper {
 	/// <summary>Rebinds parent references on cloned interactables, slots, and small-grid connections.</summary>
 	internal static void RebindParentReferences(Thing target) {
-		RebindInteractables(target);
+		PrefabStructureHelper.ReindexInteractables(target, includeAudioEvents: true);
 		RebindSlots(target);
 		RebindAudioEvents(target);
 		if (target is SmallGrid grid) {
@@ -302,32 +268,8 @@ internal static class PrefabSwapHelper {
 		}
 	}
 
-	private static void RebindInteractables(Thing target) {
-		if (target.Interactables == null) {
-			return;
-		}
-		for (int i = 0; i < target.Interactables.Count; i++) {
-			Interactable interactable = target.Interactables[i];
-			if (interactable != null) {
-				interactable.Parent = target;
-				RebindAudioEventList(interactable.AssociatedAudioEvents, target);
-			}
-		}
-	}
-
 	private static void RebindAudioEvents(Thing target) =>
-		RebindAudioEventList(target.AudioEvents, target);
-
-	private static void RebindAudioEventList(List<Assets.Scripts.Sound.GameAudioEvent> events, Thing target) {
-		if (events == null) {
-			return;
-		}
-		for (int i = 0; i < events.Count; i++) {
-			if (events[i] != null) {
-				events[i].Parent = target;
-			}
-		}
-	}
+		PrefabStructureHelper.RebindAudioEventList(target.AudioEvents, target);
 
 	private static void RebindSlots(Thing target) {
 		if (target.Slots == null) {

@@ -90,14 +90,7 @@ public sealed class MaterialVariantCache<TKey> {
 
 	/// <summary>Destroys all cached material clones and tracked owned textures, then clears the cache.</summary>
 	public void Clear() {
-		foreach (Material mat in _cache.Values.Where(static mat => mat != null)) {
-			Object.Destroy(mat);
-		}
-		_cache.Clear();
-
-		foreach (Texture2D tex in _ownedTextures.Where(static tex => tex != null)) {
-			Object.Destroy(tex);
-		}
-		_ownedTextures.Clear();
+		PrefabCacheCleanup.DestroyAndClear(_cache);
+		PrefabCacheCleanup.DestroyAndClear(_ownedTextures);
 	}
 }

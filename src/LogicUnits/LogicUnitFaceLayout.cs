@@ -9,7 +9,7 @@ namespace Stationeers.PrefabKit;
 /// <summary>
 /// Pure-math screw terminal layout helpers for programmatic Stationeers logic buildables.
 /// </summary>
-public static class LogicUnitFaceLayout {
+internal static class LogicUnitFaceLayout {
 	/// <summary>Default horizontal span (metres) for screw terminals on a vanilla logic unit housing.</summary>
 	public const float DefaultMinX = -0.155f;
 

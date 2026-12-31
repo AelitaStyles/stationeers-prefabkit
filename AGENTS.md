@@ -9,7 +9,7 @@
   - `Meshes/`: `PrefabMeshNormalRepair`, `MeshPlaneSplitter`, `PrefabMeshOverrideHelper`, `PrefabWorldUvHelper`.
   - `LogicUnits/`: `LogicUnitPrefabBuilder`, `LogicUnitFaceLayout`, `LogicUnitVectorFont`, `LogicUnitHousingMeshBuilder`, `LogicUnitBlueprintBuilder`, `LogicUnitConnectionWiring`.
   - `Prefabs/`: `CircuitboardPrefabRegistrar`, `StandaloneCircuitboardHelper` (lazily patched on first `Register`, unpatched via `Shutdown()`), `FirmwareDiskPrefabHelper`, `PrefabClothingHelper`, `PrefabSlotHelper`.
-  - `Metadata/`: `PrefabRecipeHelper` (`TryInjectRecipe`, `TryInjectItemRecipe`), `PrefabKitRetirer`, `PrefabLocalization` (`PrefabLocalization.Harmony.cs`), `PrefabStationpedia`, `TraderRegistrationHelper`.
+  - `Metadata/`: `PrefabRecipeHelper` (`TryInjectRecipe`, `TryInjectItemRecipe`), `PrefabKitRetirer`, `PrefabLocalization`, `PrefabLocalizationReloadPatch`, `PrefabStationpedia`, `TraderRegistrationHelper`.
   - `Thumbnails/`: `PrefabThumbnailRenderer`, `ThumbnailRenderPipeline`, `PrefabCacheCleanup`.
 
 ## Design Invariants

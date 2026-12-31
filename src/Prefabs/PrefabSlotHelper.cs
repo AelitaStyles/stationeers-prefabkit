@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Aelita Styles
 // SPDX-License-Identifier: MIT
 
+using System;
 using System.Collections.Generic;
 using Assets.Scripts.Objects;
 using UnityEngine;
@@ -8,10 +9,90 @@ using UnityEngine;
 namespace Stationeers.PrefabKit;
 
 /// <summary>
-/// Helpers for adding trigger-backed storage <see cref="Slot"/>s and outer-edge hinged door
-/// pivots with <see cref="InteractableType.Open"/> interactables onto custom <see cref="Thing"/> prefabs.
+/// Helpers for configuring item/weapon <see cref="Slot"/>s, adding trigger-backed storage
+/// <see cref="Slot"/>s, and wrapping outer-edge hinged door pivots on custom <see cref="Thing"/> prefabs.
 /// </summary>
 public static class PrefabSlotHelper {
+	/// <summary>
+	/// Resolves an existing direct child transform named <paramref name="name"/> under <paramref name="parent"/>,
+	/// or creates a new one at local origin with identity rotation and unit scale.
+	/// </summary>
+	public static bool TryGetOrCreateChild(Transform parent, string name, out Transform child) {
+		if (parent == null || string.IsNullOrEmpty(name)) {
+			child = null;
+			return false;
+		}
+		Transform existing = parent.Find(name);
+		if (existing != null) {
+			child = existing;
+			return true;
+		}
+		GameObject go = new(name);
+		go.transform.SetParent(parent, worldPositionStays: false);
+		go.transform.localPosition = Vector3.zero;
+		go.transform.localRotation = Quaternion.identity;
+		go.transform.localScale = Vector3.one;
+		child = go.transform;
+		return true;
+	}
+
+	/// <summary>
+	/// Resizes <paramref name="target"/>'s <see cref="Thing.Slots"/> list to <paramref name="count"/> entries.
+	/// </summary>
+	public static void ResizeSlots(Thing target, int count) {
+		if (target == null || count < 0) {
+			return;
+		}
+		target.Slots ??= new List<Slot>();
+		while (target.Slots.Count > count) {
+			target.Slots.RemoveAt(target.Slots.Count - 1);
+		}
+		while (target.Slots.Count < count) {
+			target.Slots.Add(new Slot());
+		}
+	}
+
+	/// <summary>
+	/// Configures <paramref name="slot"/> as an item/tool attachment slot mounted on a child transform
+	/// under <paramref name="target"/> with optional prefab-hash filtering and occupant visibility.
+	/// </summary>
+	public static Slot ConfigureItemSlot(
+		Thing target,
+		Slot slot,
+		string slotName,
+		string mountObjectName,
+		Slot.Class slotClass = Slot.Class.None,
+		int[] allowedPrefabHashes = null,
+		bool hidesOccupant = false,
+		Vector3 localPosition = default,
+		Quaternion? localRotation = null
+	) {
+		if (target == null || slot == null || string.IsNullOrEmpty(slotName)) {
+			return slot;
+		}
+
+		string mountName = string.IsNullOrEmpty(mountObjectName) ? $"{slotName}SlotMount" : mountObjectName;
+		if (!TryGetOrCreateChild(target.transform, mountName, out Transform mount)) {
+			return slot;
+		}
+		mount.localPosition = localPosition;
+		mount.localRotation = localRotation ?? Quaternion.identity;
+		mount.localScale = Vector3.one;
+
+		slot.Parent = target;
+		slot.Type = slotClass;
+		slot.StringKey = slotName;
+		slot.StringHash = Animator.StringToHash(slotName);
+		slot.SpecificTypePrefabHashes = allowedPrefabHashes ?? Array.Empty<int>();
+		slot.HidesOccupant = hidesOccupant;
+		slot.RealWorldScale = !hidesOccupant;
+		slot.OccupantAlwaysVisible = !hidesOccupant;
+		slot.IsInteractable = true;
+		slot.IsSwappable = true;
+		slot.Location = mount;
+		return slot;
+	}
+
 	/// <summary>
 	/// Creates a trigger-backed storage <see cref="Slot"/> and matching <see cref="Interactable"/>
 	/// parented under <paramref name="target"/>.

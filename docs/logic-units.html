@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Logic Units | Stationeers Prefab Kit</title>
+	<meta name="description" content="API reference for Logic Units in Stationeers Prefab Kit.">
+	<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+	<header class="site-header">
+		<div class="header-inner">
+			<a class="site-brand" href="./index.html">Stationeers Prefab Kit</a>
+			<nav class="primary-nav" aria-label="Primary">
+				<ul>
+					<li><a href="./index.html">Overview</a></li>
+					<li><a href="./assets.html">Assets</a></li>
+					<li><a href="./cloning.html">Cloning</a></li>
+					<li><a href="./logic-units.html" aria-current="page">Logic Units</a></li>
+					<li><a href="./materials.html">Materials</a></li>
+					<li><a href="./meshes.html">Meshes</a></li>
+					<li><a href="./metadata.html">Metadata</a></li>
+					<li><a href="./prefabs.html">Prefabs</a></li>
+					<li><a href="./thumbnails.html">Thumbnails</a></li>
+				</ul>
+			</nav>
+		</div>
+	</header>
+	<main class="page-layout">
+		<aside class="page-toc" aria-label="On this page">
+			<p class="page-toc-title">On this page</p>
+			<ul>
+				<li><a href="#logic-connection-mode">LogicConnectionMode</a></li>
+				<li><a href="#logic-screw-spec">LogicScrewSpec</a></li>
+				<li><a href="#logic-unit-prefab-builder">LogicUnitPrefabBuilder</a></li>
+				<li><a href="#logic-unit-spec">LogicUnitSpec</a></li>
+			</ul>
+		</aside>
+		<div class="page-content">
+			<section class="page-intro">
+				<h1 id="main-content" tabindex="-1">Logic Units</h1>
+				<p class="lead">Public API types in LogicUnits (4 types).</p>
+			</section>
+			<section>
+				<h2 id="logic-connection-mode"><code>LogicConnectionMode</code></h2>
+				<p class="decl">public enum LogicConnectionMode : byte &middot; Stationeers.PrefabKit &middot; src/LogicUnits/LogicUnitConnectionWiring.cs</p>
+				<p>Cable port layout for programmatic <code>LogicUnitBase</code> prefabs.</p>
+				<div tabindex="0" role="region" aria-labelledby="logic-connection-mode-members" class="table-wrapper">
+					<table>
+						<caption id="logic-connection-mode-members">LogicConnectionMode Values</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>SplitPowerAndData = 0</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">Separate Power input (top) and Data input (bottom), matching vanilla <code>StructureCircuitHousing</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>JoinedPowerAndData = 1</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">Single joined Power and Data port (top), matching vanilla <code>StructureCircuitHousingCompact</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>DirectionalData = 2</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">Directional Data Input (left), Data Output (right), and Power input (top), matching vanilla <code>StructureLogicReader</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>PreserveSource = 3</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">Preserves the cloned source prefab&#39;s original cable ports unchanged.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="logic-screw-spec"><code>LogicScrewSpec</code></h2>
+				<p class="decl">public readonly struct LogicScrewSpec &middot; Stationeers.PrefabKit &middot; src/LogicUnits/LogicUnitPrefabBuilder.cs</p>
+				<p>Declarative descriptor for a single screwdriver-configurable terminal on a programmatic logic unit.</p>
+				<div tabindex="0" role="region" aria-labelledby="logic-screw-spec-members" class="table-wrapper">
+					<table>
+						<caption id="logic-screw-spec-members">LogicScrewSpec Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public readonly InteractableType Action</code></td>
+								<td data-label="Kind">Field</td>
+								<td data-label="Summary">Interactable action slot (e.g. <code>InteractableType.Button1</code> through <code>InteractableType.Button17</code>).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public readonly string Name</code></td>
+								<td data-label="Kind">Field</td>
+								<td data-label="Summary">Child GameObject suffix and fallback contextual tooltip name.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public readonly string Label</code></td>
+								<td data-label="Kind">Field</td>
+								<td data-label="Summary">Short PCB silkscreen legend rendered beside the screw terminal.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public readonly Vector2? FacePosition</code></td>
+								<td data-label="Kind">Field</td>
+								<td data-label="Summary">Optional explicit <code>(x, y)</code> position on the front faceplate; when <code>null</code>, laid out automatically.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public readonly float ScrewScale</code></td>
+								<td data-label="Kind">Field</td>
+								<td data-label="Summary">Optional screw mesh/collider scale override; when <code>&lt;= 0</code>, uses <code>LogicUnitFaceLayout.RecommendedScrewScale</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public LogicScrewSpec( InteractableType action, string name, string label, Vector2? facePosition = null, float screwScale = 0f )</code></td>
+								<td data-label="Kind">Constructor</td>
+								<td data-label="Summary">Creates a screw terminal specification.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="logic-unit-prefab-builder"><code>LogicUnitPrefabBuilder</code></h2>
+				<p class="decl">public static class LogicUnitPrefabBuilder &middot; Stationeers.PrefabKit &middot; src/LogicUnits/LogicUnitPrefabBuilder.cs</p>
+				<p>Programmatically builds custom <code>LogicUnitBase</code> prefabs by cloning a vanilla logic housing, replacing its top silkscreen with native 3D vector block-font geometry, and mounting screw terminals.</p>
+				<div tabindex="0" role="region" aria-labelledby="logic-unit-prefab-builder-members" class="table-wrapper">
+					<table>
+						<caption id="logic-unit-prefab-builder-members">LogicUnitPrefabBuilder Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public static TTarget Build&lt;TTarget&gt;(LogicUnitSpec spec, Action&lt;TTarget&gt; configure = null) where TTarget : LogicUnitBase</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Clones a vanilla logic unit housing, swaps to <code>TTarget</code>, mounts all declared screw terminals and 3D vector faceplate lettering, registers the prefab, and renders its 3D thumbnail.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void Reset()</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Disposes generated housing meshes and cloned blueprint prefabs on <code>Prefab.Clear</code> or shutdown.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="logic-unit-spec"><code>LogicUnitSpec</code></h2>
+				<p class="decl">public sealed class LogicUnitSpec &middot; Stationeers.PrefabKit &middot; src/LogicUnits/LogicUnitPrefabBuilder.cs</p>
+				<p>Declarative specification for programmatically building a custom <code>LogicUnitBase</code> prefab with 3D vector silkscreen title, labelled screw terminals, and localisation.</p>
+				<div tabindex="0" role="region" aria-labelledby="logic-unit-spec-members" class="table-wrapper">
+					<table>
+						<caption id="logic-unit-spec-members">LogicUnitSpec Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public string PrefabName { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Unique Stationeers prefab name (e.g. <code>StructureLogicAirlockController</code>).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public string DisplayName { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Localised display name shown in build menus, tooltips, and Stationpedia.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public string Description { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Optional Stationpedia / tooltip description.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public string FaceplateTitle { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Short header text printed on the front faceplate.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public string SourcePrefabName { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Vanilla logic unit prefab name cloned as the physical housing (defaults to <code>StructureLogicReader</code>).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public LogicConnectionMode ConnectionMode { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Cable port topology (defaults to <code>LogicConnectionMode.SplitPowerAndData</code>: 1 Power + 1 Data).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int MaxColumns { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Maximum screw columns when auto-laying out terminals without explicit positions.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Vector2? TitlePosition { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Optional explicit <code>(x, y)</code> faceplate position for the title (defaults to centre of the chip).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public IReadOnlyList&lt;LogicScrewSpec&gt; Screws { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Screw terminals mounted on the unit&#39;s front faceplate.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+		</div>
+	</main>
+	<footer class="site-footer">
+		<div class="footer-inner">
+			<p>Stationeers Prefab Kit &middot; MIT Licence &middot; Generated from source XML comments.</p>
+		</div>
+	</footer>
+	<script src="./search-index.js"></script>
+	<script src="./search.js"></script>
+</body>
+</html>

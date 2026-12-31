@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Thumbnails | Stationeers Prefab Kit</title>
+	<meta name="description" content="API reference for Thumbnails in Stationeers Prefab Kit.">
+	<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+	<header class="site-header">
+		<div class="header-inner">
+			<a class="site-brand" href="./index.html">Stationeers Prefab Kit</a>
+			<nav class="primary-nav" aria-label="Primary">
+				<ul>
+					<li><a href="./index.html">Overview</a></li>
+					<li><a href="./assets.html">Assets</a></li>
+					<li><a href="./cloning.html">Cloning</a></li>
+					<li><a href="./logic-units.html">Logic Units</a></li>
+					<li><a href="./materials.html">Materials</a></li>
+					<li><a href="./meshes.html">Meshes</a></li>
+					<li><a href="./metadata.html">Metadata</a></li>
+					<li><a href="./prefabs.html">Prefabs</a></li>
+					<li><a href="./thumbnails.html" aria-current="page">Thumbnails</a></li>
+				</ul>
+			</nav>
+		</div>
+	</header>
+	<main class="page-layout">
+		<aside class="page-toc" aria-label="On this page">
+			<p class="page-toc-title">On this page</p>
+			<ul>
+				<li><a href="#prefab-cache-cleanup">PrefabCacheCleanup</a></li>
+				<li><a href="#prefab-thumbnail-renderer">PrefabThumbnailRenderer</a></li>
+				<li><a href="#thumbnail-render-options">ThumbnailRenderOptions</a></li>
+			</ul>
+		</aside>
+		<div class="page-content">
+			<section class="page-intro">
+				<h1 id="main-content" tabindex="-1">Thumbnails</h1>
+				<p class="lead">Public API types in Thumbnails (3 types).</p>
+			</section>
+			<section>
+				<h2 id="prefab-cache-cleanup"><code>PrefabCacheCleanup</code></h2>
+				<p class="decl">public static class PrefabCacheCleanup &middot; Stationeers.PrefabKit &middot; src/Thumbnails/PrefabCacheCleanup.cs</p>
+				<p>Destruction helpers for mod-owned Unity asset caches cleared on <code>Prefab.Clear</code> or shutdown.</p>
+				<div tabindex="0" role="region" aria-labelledby="prefab-cache-cleanup-members" class="table-wrapper">
+					<table>
+						<caption id="prefab-cache-cleanup-members">PrefabCacheCleanup Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public static void DestroyAndNull&lt;T&gt;(ref T asset) where T : Object</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Destroys <code>asset</code> if non-null and clears the reference.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void DestroyAndClear&lt;TKey, TValue&gt;(Dictionary&lt;TKey, TValue&gt; cache) where TValue : Object</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Destroys all non-null <code>TValue</code> entries in <code>cache</code> and clears the dictionary.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void DestroyAndClear&lt;TKey&gt;(Dictionary&lt;TKey, Sprite&gt; cache, bool destroyTextures = true)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Destroys all non-null <code>Sprite</code> values (and optionally their backing textures) in <code>cache</code> and clears the dictionary.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void DestroyAndClear&lt;T&gt;(ICollection&lt;T&gt; items) where T : Object</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Destroys all non-null <code>T</code> assets in <code>items</code> and clears the collection.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="prefab-thumbnail-renderer"><code>PrefabThumbnailRenderer</code></h2>
+				<p class="decl">public static class PrefabThumbnailRenderer &middot; Stationeers.PrefabKit &middot; src/Thumbnails/PrefabThumbnailRenderer.cs</p>
+				<p>Renders alpha-cropped 3D inventory, fabricator, and Stationpedia thumbnails for custom prefabs using an isolated off-screen camera on layer 30 with automatic scene-light masking and state restore.</p>
+				<div tabindex="0" role="region" aria-labelledby="prefab-thumbnail-renderer-members" class="table-wrapper">
+					<table>
+						<caption id="prefab-thumbnail-renderer-members">PrefabThumbnailRenderer Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public static Sprite RenderSprite( Thing target, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.05f, int renderSize = 256, string spriteName = null, bool trackForReset = false, bool softShadows = false, Color? ambientLight = null, Func&lt;Material, Material&gt; materialOverride = null, float keyLightIntensity = 1.18f )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Renders an alpha-cropped 3D thumbnail sprite from only <code>target</code>&#39;s enabled meshes. Returns <code>null</code> on headless servers or if rendering fails.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static Sprite AssignRenderedThumbnail(Thing prefab, ThumbnailRenderOptions options)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Renders and assigns a 3D thumbnail sprite to <code>prefab</code> using declarative <code>options</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static Sprite AssignRenderedThumbnail( Thing prefab, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.04f, int renderSize = 512, bool softShadows = true, Color? ambientLight = null, Thing fallbackSource = null, float keyLightIntensity = 1.18f )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Renders and assigns a 3D thumbnail sprite to <code>prefab</code>, tracks it for <code>SyncAllInputPrefabsThumbnails</code>, and syncs any existing fabricator UI entry.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static Sprite AssignRenderedThumbnail( Thing prefab, Func&lt;Material, Material&gt; materialOverride, Vector3? viewDir = null, float cameraRollDeg = 0f, float padRatio = 0.04f, int renderSize = 512, bool softShadows = true, Color? ambientLight = null, Thing fallbackSource = null, float keyLightIntensity = 1.18f )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Renders and assigns a 3D thumbnail sprite to <code>prefab</code> with a per-material render override callback, tracks it for <code>SyncAllInputPrefabsThumbnails</code>, and syncs any existing fabricator UI entry.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void SyncAllInputPrefabsThumbnails()</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Re-applies rendered sprites for all tracked custom prefabs once fabricator UI entries exist.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void Reset()</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Destroys all tracked thumbnail sprites and textures and clears tracked prefabs on <code>Prefab.Clear</code>.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="thumbnail-render-options"><code>ThumbnailRenderOptions</code></h2>
+				<p class="decl">public sealed class ThumbnailRenderOptions &middot; Stationeers.PrefabKit &middot; src/Thumbnails/ThumbnailRenderOptions.cs</p>
+				<p>Declarative rendering options for <code>PrefabThumbnailRenderer.AssignRenderedThumbnail(Thing, ThumbnailRenderOptions)</code>.</p>
+				<div tabindex="0" role="region" aria-labelledby="thumbnail-render-options-members" class="table-wrapper">
+					<table>
+						<caption id="thumbnail-render-options-members">ThumbnailRenderOptions Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public Vector3? ViewDir { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Optional camera look-from direction vector.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public float CameraRollDeg { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Optional camera roll angle in degrees.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public float PadRatio { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Viewport padding ratio around the fitted mesh bounds.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int RenderSize { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Square output texture dimension in pixels.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public bool SoftShadows { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Whether to render with soft shadows enabled.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Color? AmbientLight { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Optional ambient fill colour.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Thing FallbackSource { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Optional vanilla source thing whose thumbnail is reused if rendering fails.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Func&lt;Material, Material&gt; MaterialOverride { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Optional per-material replacement callback applied during off-screen rendering.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public float KeyLightIntensity { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Directional key-light intensity.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+		</div>
+	</main>
+	<footer class="site-footer">
+		<div class="footer-inner">
+			<p>Stationeers Prefab Kit &middot; MIT Licence &middot; Generated from source XML comments.</p>
+		</div>
+	</footer>
+	<script src="./search-index.js"></script>
+	<script src="./search.js"></script>
+</body>
+</html>

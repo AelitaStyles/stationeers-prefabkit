@@ -3,6 +3,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using Assets.Scripts.Objects;
 using Assets.Scripts.UI;
 using HarmonyLib;
 
@@ -10,10 +12,10 @@ namespace Stationeers.PrefabKit;
 
 /// <summary>
 /// Declarative registry for custom Stationpedia guide and lore pages.
-/// Registered pages are cached and automatically reapplied whenever <see cref="Stationpedia.Regenerate"/> runs.
+/// Installs its <see cref="Stationpedia.Regenerate"/> Harmony postfix lazily on first registration
+/// so mods that never register pages incur zero Harmony overhead.
 /// </summary>
 public static class PrefabStationpedia {
-	/// <summary>Stored metadata and lazy body factory for a custom Stationpedia page.</summary>
 	private sealed class PageEntry {
 		public string Key;
 		public string Title;
@@ -23,7 +25,22 @@ public static class PrefabStationpedia {
 		public int SortPriority;
 	}
 
+	private static readonly object PatchGate = new();
 	private static readonly Dictionary<string, PageEntry> RegisteredPages = new(StringComparer.Ordinal);
+	private static Harmony _harmony;
+
+	/// <summary>
+	/// Formats a Stationpedia <c>{THING:...}</c> link when <paramref name="prefabName"/> is registered,
+	/// or falls back to <paramref name="fallbackLabel"/> (or <paramref name="prefabName"/>) when absent.
+	/// </summary>
+	public static string ThingLink(string prefabName, string fallbackLabel = null) {
+		if (string.IsNullOrEmpty(prefabName)) {
+			return fallbackLabel ?? string.Empty;
+		}
+		return Prefab.Find<Thing>(prefabName) != null
+			? $"{{THING:{prefabName}}}"
+			: (fallbackLabel ?? prefabName);
+	}
 
 	/// <summary>
 	/// Registers a custom Stationpedia guide page and caches it for automatic reapplication on regenerate.
@@ -47,29 +64,42 @@ public static class PrefabStationpedia {
 		bool importantPage = false,
 		int sortPriority = 10
 	) {
-		if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(title) || bodyFactory == null) {
+		if (PrefabRegistryHelper.IsHeadless || string.IsNullOrEmpty(key) || string.IsNullOrEmpty(title) || bodyFactory == null) {
 			return;
 		}
 
-		RegisteredPages[key] = new PageEntry {
-			Key = key,
-			Title = title,
-			BodyFactory = bodyFactory,
-			DisplayFilter = displayFilter,
-			ImportantPage = importantPage,
-			SortPriority = sortPriority
-		};
+		lock (PatchGate) {
+			RegisteredPages[key] = new PageEntry {
+				Key = key,
+				Title = title,
+				BodyFactory = bodyFactory,
+				DisplayFilter = displayFilter,
+				ImportantPage = importantPage,
+				SortPriority = sortPriority
+			};
+			EnsurePatchedLocked();
+		}
 	}
 
 	/// <summary>
 	/// Reapplies all registered custom pages into Stationpedia. No-op on headless servers.
 	/// </summary>
 	public static void ReapplyAll() {
-		if (PrefabRegistryHelper.IsHeadless || RegisteredPages.Count == 0) {
+		if (PrefabRegistryHelper.IsHeadless) {
 			return;
 		}
 
-		foreach (PageEntry entry in RegisteredPages.Values) {
+		PageEntry[] snapshot;
+		lock (PatchGate) {
+			if (RegisteredPages.Count == 0) {
+				return;
+			}
+			snapshot = new PageEntry[RegisteredPages.Count];
+			RegisteredPages.Values.CopyTo(snapshot, 0);
+		}
+
+		for (int i = 0; i < snapshot.Length; i++) {
+			PageEntry entry = snapshot[i];
 			try {
 				string body = entry.BodyFactory() ?? string.Empty;
 				StationpediaPage page = new(entry.Key, entry.Title, body) {
@@ -86,18 +116,36 @@ public static class PrefabStationpedia {
 	}
 
 	/// <summary>
-	/// Clears all cached Stationpedia page registrations (typically on plugin shutdown).
+	/// Unpatches the lazily installed Stationpedia hook and clears all cached page registrations.
 	/// </summary>
 	public static void Reset() {
-		RegisteredPages.Clear();
-	}
-
-	/// <summary>Harmony postfix reapplying custom pages whenever Stationpedia regenerates its catalogue.</summary>
-	[HarmonyPatch(typeof(Stationpedia), nameof(Stationpedia.Regenerate))]
-	private static class StationpediaRegeneratePatch {
-		[HarmonyPostfix]
-		private static void Postfix() {
-			ReapplyAll();
+		lock (PatchGate) {
+			if (_harmony != null) {
+				try {
+					_harmony.UnpatchSelf();
+				} catch {
+					// Ignore teardown errors if Harmony already unpatched.
+				}
+				_harmony = null;
+			}
+			RegisteredPages.Clear();
 		}
 	}
+
+	private static void EnsurePatchedLocked() {
+		if (_harmony != null) {
+			return;
+		}
+		MethodInfo target = AccessTools.Method(typeof(Stationpedia), nameof(Stationpedia.Regenerate));
+		MethodInfo postfix = AccessTools.Method(typeof(PrefabStationpedia), nameof(OnRegeneratePostfix));
+		if (target == null || postfix == null) {
+			return;
+		}
+		string id = $"Stationeers.PrefabKit.Stationpedia.{typeof(PrefabStationpedia).Assembly.GetName().Name}";
+		Harmony harmony = new(id);
+		harmony.Patch(target, postfix: new HarmonyMethod(postfix));
+		_harmony = harmony;
+	}
+
+	private static void OnRegeneratePostfix() => ReapplyAll();
 }
