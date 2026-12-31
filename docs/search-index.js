@@ -853,6 +853,192 @@ window.DOCS_INDEX = [
     "summary": "Premultiplied alpha transparency (_Mode = 3, queue 3000)."
   },
   {
+    "title": "FurnitureZoneMeshSplitter",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-mesh-splitter",
+    "summary": "Splits readable furniture meshes into independent Primary (cushions/tabletop), Secondary (frame/base), and optional WoodTop/Preserved submeshes, remapping neutral-palette UVs into the paintable swatch half when secondary paint is active and projecting seamless local-space wood UVs when wood is active."
+  },
+  {
+    "title": "FurnitureZoneMeshSplitter.Reset",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-mesh-splitter",
+    "summary": "Destroys all cached zone-split furniture meshes on Prefab.Clear or shutdown."
+  },
+  {
+    "title": "FurnitureZoneMeshSplitter.GetOrCreate",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-mesh-splitter",
+    "summary": "Returns a cached zone-split mesh for source where submeshes in splitSubmeshMask are partitioned according to mode."
+  },
+  {
+    "title": "FurnitureZoneRole",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-role",
+    "summary": "Painting or surface zone assigned to an output submesh built by FurnitureZoneMeshSplitter."
+  },
+  {
+    "title": "FurnitureZoneRole.Preserved",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-role",
+    "summary": "Unmodified source submesh or preserved neutral element (e.g. bed mattress or light fixture)."
+  },
+  {
+    "title": "FurnitureZoneRole.Primary",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-role",
+    "summary": "Primary paint zone (cushions, tabletop, or bedding; matches vanilla single-can painting)."
+  },
+  {
+    "title": "FurnitureZoneRole.Secondary",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-role",
+    "summary": "Secondary paint zone (outer frame, shell, legs, or pedestal base)."
+  },
+  {
+    "title": "FurnitureZoneRole.WoodTop",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-role",
+    "summary": "Dedicated top-slab wood override zone (used when wood covers a neutral tabletop slab)."
+  },
+  {
+    "title": "FurnitureZoneSplitMode",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-split-mode",
+    "summary": "Triangle classification policy for splitting a furniture mesh\u0027s paintable submesh into zones."
+  },
+  {
+    "title": "FurnitureZoneSplitMode.StandardSwatch",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-split-mode",
+    "summary": "Splits swatch-atlas triangles into Primary (v \u003E= 0.5) and Secondary (v \u003C 0.5)."
+  },
+  {
+    "title": "FurnitureZoneSplitMode.BedFrame",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-split-mode",
+    "summary": "Bed frame mode: preserves the white mattress triangles (y in mattress band, bright white neutral cell) and routes all remaining frame triangles into Secondary so the entire frame paints cohesively."
+  },
+  {
+    "title": "FurnitureZoneSplitMode.RectangularTableWood",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-split-mode",
+    "summary": "Rectangular coffee-table mode when wood is applied: routes the top slab (minY \u003E= 0.335) into FurnitureZoneRole.WoodTop, v \u003E= 0.5 into Primary, and remaining faces into Secondary."
+  },
+  {
+    "title": "FurnitureZoneSplitMode.WholeSubmeshSecondary",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-split-mode",
+    "summary": "Routes every triangle in the masked submesh directly into FurnitureZoneRole.Secondary (used for multi-submesh furniture whose frame/base already occupies its own dedicated submesh, e.g. StructureChair)."
+  },
+  {
+    "title": "FurnitureZoneUvLogic",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-uv-logic",
+    "summary": "Pure UV classification, neutral-to-swatch luminance remapping, and local box wood UV maths for Stationeers furniture meshes using the standard Color* swatch atlas."
+  },
+  {
+    "title": "FurnitureZoneUvLogic.DefaultWoodTileMeters",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-uv-logic",
+    "summary": "Default wood tile period in metres for furniture tabletops (matches Cozy Living counters)."
+  },
+  {
+    "title": "FurnitureZoneUvLogic.Wrap01",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-uv-logic",
+    "summary": "Wraps a UV coordinate into [0, 1), handling negative coordinates cleanly."
+  },
+  {
+    "title": "FurnitureZoneUvLogic.IsPaintableSwatchV",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-uv-logic",
+    "summary": "Returns true when v lies in the paintable top half (v \u003E= 0.5) of the swatch atlas."
+  },
+  {
+    "title": "FurnitureZoneUvLogic.ClassifyTriangle",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-uv-logic",
+    "summary": "Classifies a single triangle on a Color* submesh into a FurnitureZoneRole according to mode, centroid UV, and triangle vertical bounds."
+  },
+  {
+    "title": "FurnitureZoneUvLogic.SampleNeutralLuminance",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-uv-logic",
+    "summary": "Returns the approximate sRGB luminance (0..255) of the neutral bottom-half swatch cell at (u, v)."
+  },
+  {
+    "title": "FurnitureZoneUvLogic.MapNeutralLuminanceToSwatchUv",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-uv-logic",
+    "summary": "Maps a neutral-palette luminance value into the centre of a matching paintable shade cell in the top half (v \u003E= 0.5) of Stationeers\u0027 Color* swatch atlas, normalised against referenceMaxLuminance so dark-metal frames still take bright paint cleanly."
+  },
+  {
+    "title": "FurnitureZoneUvLogic.ProjectLocalBoxWoodUv",
+    "page": "Meshes",
+    "href": "./meshes.html#furniture-zone-uv-logic",
+    "summary": "Computes local-space box-mapped wood UVs so tabletop grain runs cleanly parallel to table edges and stays shareable across rotated instances for GPU instancing."
+  },
+  {
+    "title": "OdaBannerMeshHelper",
+    "page": "Meshes",
+    "href": "./meshes.html#oda-banner-mesh-helper",
+    "summary": "Builds and caches flush double-sided banner canvas meshes sized to the exact inner cloth bounds of vanilla Flag_ODA_4m/6m/8m/10m frames."
+  },
+  {
+    "title": "OdaBannerMeshHelper.MinX",
+    "page": "Meshes",
+    "href": "./meshes.html#oda-banner-mesh-helper",
+    "summary": null
+  },
+  {
+    "title": "OdaBannerMeshHelper.MaxX",
+    "page": "Meshes",
+    "href": "./meshes.html#oda-banner-mesh-helper",
+    "summary": null
+  },
+  {
+    "title": "OdaBannerMeshHelper.HalfZ",
+    "page": "Meshes",
+    "href": "./meshes.html#oda-banner-mesh-helper",
+    "summary": null
+  },
+  {
+    "title": "OdaBannerMeshHelper.static",
+    "page": "Meshes",
+    "href": "./meshes.html#oda-banner-mesh-helper",
+    "summary": "Returns the inner cloth Y bounds for a vanilla ODA flag height key (\u00224m\u0022, \u00226m\u0022, \u00228m\u0022, \u002210m\u0022)."
+  },
+  {
+    "title": "OdaBannerMeshHelper.ComputeAspect",
+    "page": "Meshes",
+    "href": "./meshes.html#oda-banner-mesh-helper",
+    "summary": "Returns the exact width-to-height aspect ratio for variantKey."
+  },
+  {
+    "title": "OdaBannerMeshHelper.GetOrCreateMesh",
+    "page": "Meshes",
+    "href": "./meshes.html#oda-banner-mesh-helper",
+    "summary": "Returns a cached double-sided banner mesh for variantKey."
+  },
+  {
+    "title": "OdaBannerMeshHelper.GetOrCreateBaseMaterial",
+    "page": "Meshes",
+    "href": "./meshes.html#oda-banner-mesh-helper",
+    "summary": "Returns a cached matte Standard base material for banner canvas instances."
+  },
+  {
+    "title": "OdaBannerMeshHelper.EnsureBannerRenderer",
+    "page": "Meshes",
+    "href": "./meshes.html#oda-banner-mesh-helper",
+    "summary": "Ensures a flush double-sided banner canvas child named childName exists on parent and returns its MeshRenderer."
+  },
+  {
+    "title": "OdaBannerMeshHelper.Reset",
+    "page": "Meshes",
+    "href": "./meshes.html#oda-banner-mesh-helper",
+    "summary": "Destroys cached procedural banner meshes and the shared base material on prefab reset."
+  },
+  {
     "title": "PrefabMeshOverrideHelper",
     "page": "Meshes",
     "href": "./meshes.html#prefab-mesh-override-helper",
@@ -869,6 +1055,36 @@ window.DOCS_INDEX = [
     "page": "Meshes",
     "href": "./meshes.html#prefab-mesh-override-helper",
     "summary": "Registers renderer in owner\u0027s Thing.Renderers and appends CustomColorMapping entries to Thing._customMaterials for paintable submeshes matching isPaintableSubmesh (skipping non-paintable glass, etc.)."
+  },
+  {
+    "title": "SplitFurnitureMesh",
+    "page": "Meshes",
+    "href": "./meshes.html#split-furniture-mesh",
+    "summary": "Cached output of FurnitureZoneMeshSplitter describing a zone-split furniture mesh and the FurnitureZoneRole of each resulting submesh."
+  },
+  {
+    "title": "SplitFurnitureMesh.Mesh",
+    "page": "Meshes",
+    "href": "./meshes.html#split-furniture-mesh",
+    "summary": "Owned split mesh instance."
+  },
+  {
+    "title": "SplitFurnitureMesh.SourceSubmesh",
+    "page": "Meshes",
+    "href": "./meshes.html#split-furniture-mesh",
+    "summary": "Maps each output submesh index back to its source submesh index."
+  },
+  {
+    "title": "SplitFurnitureMesh.Roles",
+    "page": "Meshes",
+    "href": "./meshes.html#split-furniture-mesh",
+    "summary": "Role assigned to each output submesh."
+  },
+  {
+    "title": "SplitFurnitureMesh.SplitFurnitureMesh",
+    "page": "Meshes",
+    "href": "./meshes.html#split-furniture-mesh",
+    "summary": "Initialises a split furniture mesh descriptor."
   },
   {
     "title": "PrefabKitRetirer",

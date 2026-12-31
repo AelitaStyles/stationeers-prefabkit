@@ -29,6 +29,7 @@
 		<Compile Include="../src/Materials/PrefabSurfaceHelper.cs" Link="Production/Materials/PrefabSurfaceHelper.cs" />
 		<Compile Include="../src/Materials/PrefabTextureHelper.cs" Link="Production/Materials/PrefabTextureHelper.cs" />
 		<Compile Include="../src/Materials/PrefabTextureHelper.Sprites.cs" Link="Production/Materials/PrefabTextureHelper.Sprites.cs" />
+		<Compile Include="../src/Meshes/FurnitureZoneUvLogic.cs" Link="Production/Meshes/FurnitureZoneUvLogic.cs" />
 		<Compile Include="../src/Meshes/PrefabWorldUvHelper.cs" Link="Production/Meshes/PrefabWorldUvHelper.cs" />
 		<Compile Include="../src/Metadata/PrefabLocalization.cs" Link="Production/Metadata/PrefabLocalization.cs" />
 		<Compile Include="../src/Metadata/PrefabRecipeHelper.cs" Link="Production/Metadata/PrefabRecipeHelper.cs" />

@@ -128,8 +128,38 @@
 							</tr>
 							<tr>
 								<td data-label="Module"><a href="./meshes.html">Meshes</a></td>
+								<td data-label="Type"><a href="./meshes.html#furniture-zone-mesh-splitter"><code>FurnitureZoneMeshSplitter</code></a></td>
+								<td data-label="Summary">Splits readable furniture meshes into independent Primary (cushions/tabletop), Secondary (frame/base), and optional WoodTop/Preserved submeshes, remapping neutral-palette UVs into the paintable swatch half when secondary paint is active and projecting seamless local-space wood UVs when wood is active.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./meshes.html">Meshes</a></td>
+								<td data-label="Type"><a href="./meshes.html#furniture-zone-role"><code>FurnitureZoneRole</code></a></td>
+								<td data-label="Summary">Painting or surface zone assigned to an output submesh built by <code>FurnitureZoneMeshSplitter</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./meshes.html">Meshes</a></td>
+								<td data-label="Type"><a href="./meshes.html#furniture-zone-split-mode"><code>FurnitureZoneSplitMode</code></a></td>
+								<td data-label="Summary">Triangle classification policy for splitting a furniture mesh&#39;s paintable submesh into zones.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./meshes.html">Meshes</a></td>
+								<td data-label="Type"><a href="./meshes.html#furniture-zone-uv-logic"><code>FurnitureZoneUvLogic</code></a></td>
+								<td data-label="Summary">Pure UV classification, neutral-to-swatch luminance remapping, and local box wood UV maths for Stationeers furniture meshes using the standard <code>Color*</code> swatch atlas.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./meshes.html">Meshes</a></td>
+								<td data-label="Type"><a href="./meshes.html#oda-banner-mesh-helper"><code>OdaBannerMeshHelper</code></a></td>
+								<td data-label="Summary">Builds and caches flush double-sided banner canvas meshes sized to the exact inner cloth bounds of vanilla <code>Flag_ODA_4m/6m/8m/10m</code> frames.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./meshes.html">Meshes</a></td>
 								<td data-label="Type"><a href="./meshes.html#prefab-mesh-override-helper"><code>PrefabMeshOverrideHelper</code></a></td>
 								<td data-label="Summary">Helpers for swapping meshes on live <code>Thing</code> instances and registering additional child <code>MeshRenderer</code>s for Stationeers spray-painting.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./meshes.html">Meshes</a></td>
+								<td data-label="Type"><a href="./meshes.html#split-furniture-mesh"><code>SplitFurnitureMesh</code></a></td>
+								<td data-label="Summary">Cached output of <code>FurnitureZoneMeshSplitter</code> describing a zone-split furniture mesh and the <code>FurnitureZoneRole</code> of each resulting submesh.</td>
 							</tr>
 							<tr>
 								<td data-label="Module"><a href="./metadata.html">Metadata</a></td>

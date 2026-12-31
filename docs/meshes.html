@@ -32,13 +32,214 @@
 		<aside class="page-toc" aria-label="On this page">
 			<p class="page-toc-title">On this page</p>
 			<ul>
+				<li><a href="#furniture-zone-mesh-splitter">FurnitureZoneMeshSplitter</a></li>
+				<li><a href="#furniture-zone-role">FurnitureZoneRole</a></li>
+				<li><a href="#furniture-zone-split-mode">FurnitureZoneSplitMode</a></li>
+				<li><a href="#furniture-zone-uv-logic">FurnitureZoneUvLogic</a></li>
+				<li><a href="#oda-banner-mesh-helper">OdaBannerMeshHelper</a></li>
 				<li><a href="#prefab-mesh-override-helper">PrefabMeshOverrideHelper</a></li>
+				<li><a href="#split-furniture-mesh">SplitFurnitureMesh</a></li>
 			</ul>
 		</aside>
 		<div class="page-content">
 			<section class="page-intro">
 				<h1 id="main-content" tabindex="-1">Meshes</h1>
-				<p class="lead">Public API types in Meshes (1 type).</p>
+				<p class="lead">Public API types in Meshes (7 types).</p>
+			</section>
+			<section>
+				<h2 id="furniture-zone-mesh-splitter"><code>FurnitureZoneMeshSplitter</code></h2>
+				<p class="decl">public static class FurnitureZoneMeshSplitter &middot; Stationeers.PrefabKit &middot; src/Meshes/FurnitureZoneMeshSplitter.cs</p>
+				<p>Splits readable furniture meshes into independent Primary (cushions/tabletop), Secondary (frame/base), and optional WoodTop/Preserved submeshes, remapping neutral-palette UVs into the paintable swatch half when secondary paint is active and projecting seamless local-space wood UVs when wood is active.</p>
+				<div tabindex="0" role="region" aria-labelledby="furniture-zone-mesh-splitter-members" class="table-wrapper">
+					<table>
+						<caption id="furniture-zone-mesh-splitter-members">FurnitureZoneMeshSplitter Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public static void Reset()</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Destroys all cached zone-split furniture meshes on <code>Prefab.Clear</code> or shutdown.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static SplitFurnitureMesh GetOrCreate( Mesh source, int splitSubmeshMask, FurnitureZoneSplitMode mode, bool remapSecondaryToSwatch, bool projectWoodUvs, float woodTileMeters = FurnitureZoneUvLogic.DefaultWoodTileMeters, bool projectSecondaryWoodUvs = false )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Returns a cached zone-split mesh for <code>source</code> where submeshes in <code>splitSubmeshMask</code> are partitioned according to <code>mode</code>.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="furniture-zone-role"><code>FurnitureZoneRole</code></h2>
+				<p class="decl">public enum FurnitureZoneRole : byte &middot; Stationeers.PrefabKit &middot; src/Meshes/FurnitureZoneUvLogic.cs</p>
+				<p>Painting or surface zone assigned to an output submesh built by <code>FurnitureZoneMeshSplitter</code>.</p>
+				<div tabindex="0" role="region" aria-labelledby="furniture-zone-role-members" class="table-wrapper">
+					<table>
+						<caption id="furniture-zone-role-members">FurnitureZoneRole Values</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>Preserved = 0</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">Unmodified source submesh or preserved neutral element (e.g. bed mattress or light fixture).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Primary = 1</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">Primary paint zone (cushions, tabletop, or bedding; matches vanilla single-can painting).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Secondary = 2</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">Secondary paint zone (outer frame, shell, legs, or pedestal base).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>WoodTop = 3</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">Dedicated top-slab wood override zone (used when wood covers a neutral tabletop slab).</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="furniture-zone-split-mode"><code>FurnitureZoneSplitMode</code></h2>
+				<p class="decl">public enum FurnitureZoneSplitMode : byte &middot; Stationeers.PrefabKit &middot; src/Meshes/FurnitureZoneUvLogic.cs</p>
+				<p>Triangle classification policy for splitting a furniture mesh&#39;s paintable submesh into zones.</p>
+				<div tabindex="0" role="region" aria-labelledby="furniture-zone-split-mode-members" class="table-wrapper">
+					<table>
+						<caption id="furniture-zone-split-mode-members">FurnitureZoneSplitMode Values</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>StandardSwatch = 0</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">Splits swatch-atlas triangles into Primary (<code>v &gt;= 0.5</code>) and Secondary (<code>v &lt; 0.5</code>).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>BedFrame = 1</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">Bed frame mode: preserves the white mattress triangles (<code>y</code> in mattress band, bright white neutral cell) and routes all remaining frame triangles into Secondary so the entire frame paints cohesively.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>RectangularTableWood = 2</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">Rectangular coffee-table mode when wood is applied: routes the top slab (<code>minY &gt;= 0.335</code>) into <code>FurnitureZoneRole.WoodTop</code>, <code>v &gt;= 0.5</code> into Primary, and remaining faces into Secondary.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>WholeSubmeshSecondary = 3</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">Routes every triangle in the masked submesh directly into <code>FurnitureZoneRole.Secondary</code> (used for multi-submesh furniture whose frame/base already occupies its own dedicated submesh, e.g. <code>StructureChair</code>).</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="furniture-zone-uv-logic"><code>FurnitureZoneUvLogic</code></h2>
+				<p class="decl">public static class FurnitureZoneUvLogic &middot; Stationeers.PrefabKit &middot; src/Meshes/FurnitureZoneUvLogic.cs</p>
+				<p>Pure UV classification, neutral-to-swatch luminance remapping, and local box wood UV maths for Stationeers furniture meshes using the standard <code>Color*</code> swatch atlas.</p>
+				<div tabindex="0" role="region" aria-labelledby="furniture-zone-uv-logic-members" class="table-wrapper">
+					<table>
+						<caption id="furniture-zone-uv-logic-members">FurnitureZoneUvLogic Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public const float DefaultWoodTileMeters = 0.75f</code></td>
+								<td data-label="Kind">Constant</td>
+								<td data-label="Summary">Default wood tile period in metres for furniture tabletops (matches Cozy Living counters).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static float Wrap01(float value)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Wraps a UV coordinate into <code>[0, 1)</code>, handling negative coordinates cleanly.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static bool IsPaintableSwatchV(float v)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Returns <code>true</code> when <code>v</code> lies in the paintable top half (<code>v &gt;= 0.5</code>) of the swatch atlas.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static FurnitureZoneRole ClassifyTriangle( FurnitureZoneSplitMode mode, float centroidU, float centroidV, float minY, float maxY )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Classifies a single triangle on a <code>Color*</code> submesh into a <code>FurnitureZoneRole</code> according to <code>mode</code>, centroid UV, and triangle vertical bounds.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static byte SampleNeutralLuminance(float u, float v)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Returns the approximate sRGB luminance (<code>0..255</code>) of the neutral bottom-half swatch cell at (<code>u</code>, <code>v</code>).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void MapNeutralLuminanceToSwatchUv( byte luminance, byte referenceMaxLuminance, out float outU, out float outV )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Maps a neutral-palette luminance value into the centre of a matching paintable shade cell in the top half (<code>v &gt;= 0.5</code>) of Stationeers&#39; <code>Color*</code> swatch atlas, normalised against <code>referenceMaxLuminance</code> so dark-metal frames still take bright paint cleanly.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void ProjectLocalBoxWoodUv( float x, float y, float z, float nx, float ny, float nz, float tileMeters, out float u, out float v )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Computes local-space box-mapped wood UVs so tabletop grain runs cleanly parallel to table edges and stays shareable across rotated instances for GPU instancing.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="oda-banner-mesh-helper"><code>OdaBannerMeshHelper</code></h2>
+				<p class="decl">public static class OdaBannerMeshHelper &middot; Stationeers.PrefabKit &middot; src/Meshes/OdaBannerMeshHelper.cs</p>
+				<p>Builds and caches flush double-sided banner canvas meshes sized to the exact inner cloth bounds of vanilla <code>Flag_ODA_4m/6m/8m/10m</code> frames.</p>
+				<div tabindex="0" role="region" aria-labelledby="oda-banner-mesh-helper-members" class="table-wrapper">
+					<table>
+						<caption id="oda-banner-mesh-helper-members">OdaBannerMeshHelper Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public const float MinX = 0.1945f</code></td>
+								<td data-label="Kind">Constant</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public const float MaxX = 0.8435f</code></td>
+								<td data-label="Kind">Constant</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public const float HalfZ = 0.0130f</code></td>
+								<td data-label="Kind">Constant</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static (float YMin, float YMax) ResolveYBounds(string variantKey)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Returns the inner cloth Y bounds for a vanilla ODA flag height key (<code>&quot;4m&quot;</code>, <code>&quot;6m&quot;</code>, <code>&quot;8m&quot;</code>, <code>&quot;10m&quot;</code>).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static float ComputeAspect(string variantKey)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Returns the exact width-to-height aspect ratio for <code>variantKey</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static Mesh GetOrCreateMesh(string variantKey)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Returns a cached double-sided banner mesh for <code>variantKey</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static Material GetOrCreateBaseMaterial()</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Returns a cached matte Standard base material for banner canvas instances.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static MeshRenderer EnsureBannerRenderer(Transform parent, string childName, string variantKey)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Ensures a flush double-sided banner canvas child named <code>childName</code> exists on <code>parent</code> and returns its <code>MeshRenderer</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static void Reset()</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Destroys cached procedural banner meshes and the shared base material on prefab reset.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
 			</section>
 			<section>
 				<h2 id="prefab-mesh-override-helper"><code>PrefabMeshOverrideHelper</code></h2>
@@ -58,6 +259,39 @@
 								<td data-label="Signature"><code>public static ThingRenderer RegisterPaintableRenderer( Thing owner, MeshRenderer renderer, Func&lt;int, bool&gt; isPaintableSubmesh = null )</code></td>
 								<td data-label="Kind">Method</td>
 								<td data-label="Summary">Registers <code>renderer</code> in <code>owner</code>&#39;s <code>Thing.Renderers</code> and appends <code>CustomColorMapping</code> entries to <code>Thing._customMaterials</code> for paintable submeshes matching <code>isPaintableSubmesh</code> (skipping non-paintable glass, etc.).</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="split-furniture-mesh"><code>SplitFurnitureMesh</code></h2>
+				<p class="decl">public sealed class SplitFurnitureMesh &middot; Stationeers.PrefabKit &middot; src/Meshes/FurnitureZoneMeshSplitter.cs</p>
+				<p>Cached output of <code>FurnitureZoneMeshSplitter</code> describing a zone-split furniture mesh and the <code>FurnitureZoneRole</code> of each resulting submesh.</p>
+				<div tabindex="0" role="region" aria-labelledby="split-furniture-mesh-members" class="table-wrapper">
+					<table>
+						<caption id="split-furniture-mesh-members">SplitFurnitureMesh Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public Mesh Mesh { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Owned split mesh instance.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public IReadOnlyList&lt;int&gt; SourceSubmesh { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Maps each output submesh index back to its source submesh index.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public IReadOnlyList&lt;FurnitureZoneRole&gt; Roles { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Role assigned to each output submesh.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public SplitFurnitureMesh(Mesh mesh, int[] sourceSubmesh, FurnitureZoneRole[] roles)</code></td>
+								<td data-label="Kind">Constructor</td>
+								<td data-label="Summary">Initialises a split furniture mesh descriptor.</td>
 							</tr>
 						</tbody>
 					</table>

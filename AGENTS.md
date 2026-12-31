@@ -6,7 +6,7 @@
   - `Assets/`: `EmbeddedAssetPack` (`.glb.gz`/`.glb`, `.dds.gz`/`.dds`/`.png`, `.wav`), `GlbDataParser`, `GlbMeshTransformBaker`, `GlbUnityBuilder`, `DdsTextureLoader`, `WavAudioDecoder`, `MinimalJson`, `BinaryAssetHelper`.
   - `Cloning/`: `PrefabCloneHelper` (`CloneDormant`, `CloneDormantWithSwap<TSource, TTarget>`, `CloneAndRegister`, `Reset`), `PrefabRegistryHelper`, `PrefabRegistrationCore`, `PrefabStructureHelper`, `PrefabGeometryHelper`.
   - `Materials/`: `PrefabMaterialHelper`, `PrefabGlossyMaterialHelper`, `BundleModelHelper`, `PrefabSurfaceHelper`, `MaterialVariantCache<TKey>`, `MaterialTintHelper`, `PrefabSwatchHelper`, `PrefabTextureHelper`, `SwatchPaletteSampler`.
-  - `Meshes/`: `PrefabMeshNormalRepair`, `MeshPlaneSplitter`, `PrefabMeshOverrideHelper`, `PrefabWorldUvHelper`.
+  - `Meshes/`: `PrefabMeshNormalRepair`, `MeshPlaneSplitter`, `PrefabMeshOverrideHelper`, `PrefabWorldUvHelper`, `OdaBannerMeshHelper`.
   - `LogicUnits/`: `LogicUnitPrefabBuilder`, `LogicUnitFaceLayout`, `LogicUnitVectorFont`, `LogicUnitHousingMeshBuilder`, `LogicUnitBlueprintBuilder`, `LogicUnitConnectionWiring`.
   - `Prefabs/`: `CircuitboardPrefabRegistrar`, `StandaloneCircuitboardHelper` (lazily patched on first `Register`, unpatched via `Shutdown()`), `FirmwareDiskPrefabHelper`, `PrefabClothingHelper`, `PrefabSlotHelper`.
   - `Metadata/`: `PrefabRecipeHelper` (`TryInjectRecipe`, `TryInjectItemRecipe`), `PrefabKitRetirer`, `PrefabLocalization`, `PrefabLocalizationReloadPatch`, `PrefabStationpedia`, `TraderRegistrationHelper`.
